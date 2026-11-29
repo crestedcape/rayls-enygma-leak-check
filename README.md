@@ -1,7 +1,7 @@
 # Is a private Rayls Enygma Public send readable in the transaction data?
 
 A read-only script, its tests, and the raw output of my runs, made for the article
-"How can I make private stablecoin payments that regulators can still audit?" ([FILL: Medium link]).
+"How can I make private stablecoin payments that regulators can still audit?" (https://medium.com/@ashishhv7/how-can-i-make-private-stablecoin-payments-that-regulators-can-still-audit-895c52483b9b?sharedUserId=ashishhv7).
 
 Enygma Public is a testnet pilot. Rayls describes it as shielding payments from the public, not from the auditor.
 This repository checks one narrow thing: whether the details of my own payments appear in plain text in the
