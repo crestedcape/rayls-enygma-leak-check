@@ -1,0 +1,69 @@
+Leak check of the two transactions of one DvP trade on the Rayls Public Chain Testnet (Enygma Public, testnet pilot).
+Run on 1 Dec 2026 with tx_leak_check.py (Python standard library only; it only reads from the chain).
+Offer: 0.1357 USDr for 100 RLS, created on 30 Nov 2026 between two accounts that belong to the same person (test amounts).
+
+The last --amount in each command is a control: it is the RLS commission transfer that the public explorer already shows,
+so the search is expected to find it.
+
+Figures read from the Enygma Public app and the testnet explorer on 30 Nov 2026 (not produced by the script):
+  Commission transfer shown by the app and listed in each transaction's logs (RLS, the 15% Rayls Foundation commission on the gas charge):
+    offer       15.610712568697504737
+    settlement  18.929932956487445774
+  Total charged by the app for the settlement, from the shielded RLS balance: 145.1294 RLS. The Rayls docs say each gas fee includes a 15% commission and do not say what it is calculated on. If the commission is added on top of the gas cost, it is 15% of the other 126.2 RLS (145.1294 minus 18.93, my arithmetic).
+  Chain fee paid by the relayer, shown by the explorer (USDr):
+    offer       0.10917912
+    settlement  0.124586496
+  All tokens are testnet tokens. The charges say nothing about production costs.
+
+Earlier run of the same script on a shield, a public send and an unshield of 28 Nov 2026 (my address and the amounts were found in
+calldata and logs): see evidence/terminal-output.txt in the same repo.
+
+> python tx_leak_check.py --rpc https://testnet-rpc.rayls.com/ --tx 0x250920bb9b49d32bb98eaaa5acb5fe00fe0fa4a7a9d3c6ca7a20136efb45c9ab --address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9 --address 0x5d9BE45e60ad32A70e310019C051E27BC349A741 --amount 0.1357:6 --amount 0.1357:18 --amount 100:18 --text kratos --text crestedcape --amount 18.929932956487445774:18
+Transaction 0x250920bb9b49d32bb98eaaa5acb5fe00fe0fa4a7a9d3c6ca7a20136efb45c9ab
+  block 26257961  success  gas used 2595552
+  from 0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8
+  to   0x57029f958917c80db8cce0ab02d380fe9778b6c3  value 0 wei
+  calldata 6244 bytes, 17 logs from 6 contracts
+  searched 25152 hex characters
+
+not found  address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9
+not found  address 0x5d9BE45e60ad32A70e310019C051E27BC349A741
+not found  amount 0.1357:6 as a 32-byte word
+not found  amount 0.1357:6 as bare hex 0x021214
+not found  amount 0.1357:18 as a 32-byte word
+not found  amount 0.1357:18 as bare hex 0x01e21a6e58054000
+not found  amount 100:18 as a 32-byte word
+not found  amount 100:18 as bare hex 0x056bc75e2d63100000
+FOUND      amount 18.929932956487445774:18 as a 32-byte word
+           log[15].data @ byte 0; log[16].data @ byte 64
+FOUND      amount 18.929932956487445774:18 as bare hex 0x0106b4a1ba9564ed0e
+           log[15].data @ byte 23; log[16].data @ byte 87
+not found  text "kratos"
+not found  text "crestedcape"
+
+2 of 12 patterns appear in plain text. Expected for a shield or unshield; for a private send or swap, look closely.
+
+> python tx_leak_check.py --rpc https://testnet-rpc.rayls.com/ --tx 0xb05abe979a4d16e66913311033b769b8ece32687140d8a1c0adaec3199f8984c --address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9 --address 0x5d9BE45e60ad32A70e310019C051E27BC349A741 --amount 0.1357:6 --amount 0.1357:18 --amount 100:18 --text kratos --text crestedcape --amount 15.610712568697504737:18
+Transaction 0xb05abe979a4d16e66913311033b769b8ece32687140d8a1c0adaec3199f8984c
+  block 26248609  success  gas used 2274565
+  from 0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8
+  to   0x57029f958917c80db8cce0ab02d380fe9778b6c3  value 0 wei
+  calldata 13220 bytes, 14 logs from 6 contracts
+  searched 51848 hex characters
+
+not found  address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9
+not found  address 0x5d9BE45e60ad32A70e310019C051E27BC349A741
+not found  amount 0.1357:6 as a 32-byte word
+not found  amount 0.1357:6 as bare hex 0x021214
+not found  amount 0.1357:18 as a 32-byte word
+not found  amount 0.1357:18 as bare hex 0x01e21a6e58054000
+not found  amount 100:18 as a 32-byte word
+not found  amount 100:18 as bare hex 0x056bc75e2d63100000
+FOUND      amount 15.610712568697504737:18 as a 32-byte word
+           log[12].data @ byte 0; log[13].data @ byte 64
+FOUND      amount 15.610712568697504737:18 as bare hex 0xd8a4645f43f0c3e1
+           log[12].data @ byte 24; log[13].data @ byte 88
+not found  text "kratos"
+not found  text "crestedcape"
+
+2 of 12 patterns appear in plain text. Expected for a shield or unshield; for a private send or swap, look closely.
