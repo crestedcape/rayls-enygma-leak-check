@@ -1,7 +1,7 @@
 # Is a private Rayls Enygma Public send readable in the transaction data?
 
 A read-only script, its tests, and the raw output of my runs, made for the article
-"How can I make private stablecoin payments that regulators can still audit?" (https://medium.com/@ashishhv7/how-can-i-make-private-stablecoin-payments-that-regulators-can-still-audit-895c52483b9b?sharedUserId=ashishhv7).
+"How can I make private stablecoin payments that regulators can still audit?" (https://medium.com/@ashishhv7/how-can-i-make-private-stablecoin-payments-that-regulators-can-still-audit-895c52483b9b?sharedUserId=ashishhv7). The same script is used on a delivery-versus-payment (DvP) trade in a second article: How can institutions use DeFi and stay compliant?
 
 Enygma Public is a testnet pilot. Rayls describes it as shielding payments from the public, not from the auditor.
 This repository checks one narrow thing: whether the details of my own payments appear in plain text in the
@@ -14,7 +14,7 @@ public transaction data.
 | `tx_leak_check.py` | Fetches one transaction and its receipt over JSON-RPC and searches the calldata, log topics and log data for an address, an amount or some text. Standard library only, Python 3.8+. |
 | `test_tx_leak_check.py` | Runs the script against a mock chain with known contents. A shield-style transaction must be found, a private-looking one must not. |
 | `mutation_check.py` | Breaks the script six ways on purpose and confirms the tests fail each time. |
-| `evidence/terminal-output.txt` | The full terminal output of my runs on 28 November 2026. |
+| evidence/dvp-terminal-output.txt | The full terminal output of my two DvP checks on 1 December 2026, with the figures I read from the Enygma Public app and the testnet explorer on 30 November 2026. |
 
 ## Run it
 
@@ -53,6 +53,20 @@ Rayls Public Chain testnet (chain ID 7295799), transactions from 28 November 202
 | Private send, 0.2468 USDr | [0x45affda2...04e453d7](https://testnet-explorer.rayls.com/tx/0x45affda25369427cf2eaf5837fd9b0eb8e5ec6910c68da3a2d768f4104e453d7) | 25,939,640 | Not found: none of the six search patterns appear in 7,812 bytes of calldata or 13 logs |
 
 The shield, public send and unshield are the controls: their address and amount are public, and the script found them.
+
+My DvP results
+
+On 30 November 2026 I made one delivery-versus-payment (DvP) trade between two accounts that both belong to me, on the Rayls Public Chain testnet (Enygma Public, a testnet pilot). One account offered 0.1357 USDr for 100 RLS, and the other accepted it. These are test amounts.
+
+On 1 December 2026 I ran the script on both transactions with 10 patterns about the trade: both account addresses, the USDr amount at 6 and 18 decimals, the RLS amount at 18 decimals, and both usernames as text. The last --amount in each command is a control: the RLS commission transfer that the explorer already shows, so the search is expected to find it.
+
+Step	Transaction	Block	Result
+Offer	0xb05abe97...f8984c	26,248,609	Trade patterns found: 0 of 10, in 13,220 bytes of calldata and 14 logs from 6 contracts. Control found in two log entries
+Settlement	0x250920bb...45c9ab	26,257,961	Trade patterns found: 0 of 10, in 6,244 bytes of calldata and 17 logs from 6 contracts. Control found in two log entries
+
+A relayer (0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8) sent both transactions, not either of my accounts. No match means that none of these ten patterns appear in the calldata and logs I searched. It is not a claim about the encrypted data. The full output is in evidence/dvp-terminal-output.txt.
+
+For the DvP check, one more point also belongs under "What this does not show": it is one trade between two accounts I own, and I did not test whether someone watching the chain could link the two accounts through timing, amounts or other public data.
 
 ## What this does not show
 
