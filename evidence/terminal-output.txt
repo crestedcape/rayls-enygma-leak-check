@@ -1,0 +1,110 @@
+Terminal output of the test run and the four transaction checks of 28 Nov 2026 (Rayls Public Chain Testnet, Enygma Public testnet pilot).
+The local folder path is removed. Commands and results are unchanged.
+
+> python test_tx_leak_check.py
+ok    positive control: finds a mixed-case address in calldata and logs
+ok    positive control: finds the 6-decimal amount
+ok    positive control: finds the username
+ok    negative control: other address is not found
+ok    negative control: wrong decimals are not found
+ok    private-looking transaction: nothing found
+ok    half-byte offset is not counted as a match
+ok    bad address exits non-zero
+ok    bad amount exits non-zero
+ok    no search terms exits non-zero
+ok    missing transaction exits non-zero
+
+ALL TESTS PASSED
+
+> python mutation_check.py
+caught  search never matches anything
+caught  search matches everything
+caught  half-byte matches are accepted
+caught  amount scaled by the wrong power of ten
+caught  log data is not searched
+caught  upper-case addresses are not lower-cased
+
+6 of 6 deliberate breaks were caught.
+
+> python tx_leak_check.py --rpc https://testnet-rpc.rayls.com/ --tx 0xc79196db5e1aa7defcb68372164f75d69d15e2845929284aa4c35abdea6eedf1 --address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9 --amount 7.4788:6 --amount 7.4788:18
+Transaction or receipt not found on this RPC (wrong chain, or not indexed yet).
+
+> python -c "import urllib.request as u,json;f=lambda m:json.load(u.urlopen(u.Request('https://testnet-rpc.rayls.com/',json.dumps({'jsonrpc':'2.0','id':1,'method':m,'params':[]}).encode(),{'Content-Type':'application/json','User-Agent':'x'})))['result'];print(f('eth_chainId'),f('eth_blockNumber'))"
+0x6f5337 0x18bc242
+
+> python tx_leak_check.py --rpc https://testnet-rpc.rayls.com/ --tx 0x45affda25369427cf2eaf5837fd9b0eb8e5ec6910c68da3a2d768f4104e453d7 --address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9 --amount 0.2468:6 --amount 0.2468:18 --text kratos
+Transaction 0x45affda25369427cf2eaf5837fd9b0eb8e5ec6910c68da3a2d768f4104e453d7
+  block 25939640  success  gas used 2467319
+  from 0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8
+  to   0x57029f958917c80db8cce0ab02d380fe9778b6c3  value 0 wei
+  calldata 7812 bytes, 13 logs from 5 contracts
+  searched 29984 hex characters
+
+not found  address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9
+not found  amount 0.2468:6 as a 32-byte word
+not found  amount 0.2468:6 as bare hex 0x03c410
+not found  amount 0.2468:18 as a 32-byte word
+not found  amount 0.2468:18 as bare hex 0x036ccf4ada910000
+not found  text "kratos"
+
+None of your patterns appear in plain text in the calldata or logs. This checks plaintext only: encrypted data can still hold them for the key holder.
+
+> python tx_leak_check.py --rpc https://testnet-rpc.rayls.com/ --tx 0xf8ecc94a351ebfd21abf3d99b5ad3d15630776175aa2a6a993142c28d4b953fc --address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9 --amount 0.4321:6 --amount 0.4321:18 --text kratos
+Transaction 0xf8ecc94a351ebfd21abf3d99b5ad3d15630776175aa2a6a993142c28d4b953fc
+  block 25937526  success  gas used 221174
+  from 0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8
+  to   0x57029f958917c80db8cce0ab02d380fe9778b6c3  value 0 wei
+  calldata 1252 bytes, 11 logs from 5 contracts
+  searched 6160 hex characters
+
+FOUND      address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9
+           tx.input @ byte 404; log[1].topic[1] @ byte 12; log[2].topic[1] @ byte 12; log[3].topic[1] @ byte 12; log[4].topic[1] @ byte 12; log[5].topic[2] @ byte 12
+not found  amount 0.4321:6 as a 32-byte word
+not found  amount 0.4321:6 as bare hex 0x0697e4
+FOUND      amount 0.4321:18 as a 32-byte word
+           tx.input @ byte 716; log[3].data @ byte 0; log[5].data @ byte 0
+FOUND      amount 0.4321:18 as bare hex 0x05ff20a91f724000
+           tx.input @ byte 740; log[3].data @ byte 24; log[5].data @ byte 24
+not found  text "kratos"
+
+3 of 6 patterns appear in plain text. Expected for a shield or unshield; for a private send or swap, look closely.
+
+> python tx_leak_check.py --rpc https://testnet-rpc.rayls.com/ --tx 0x0b39aa27a81e83332221a878a68556f4762f3166754f845a5f1d8ab6419957e7 --address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9 --amount 0.5678:6 --amount 0.5678:18
+Transaction 0x0b39aa27a81e83332221a878a68556f4762f3166754f845a5f1d8ab6419957e7
+  block 25937784  success  gas used 1380436
+  from 0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8
+  to   0x57029f958917c80db8cce0ab02d380fe9778b6c3  value 0 wei
+  calldata 2148 bytes, 14 logs from 5 contracts
+  searched 8776 hex characters
+
+FOUND      address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9
+           tx.input @ byte 628; tx.input @ byte 920; log[1].topic[1] @ byte 12; log[2].topic[1] @ byte 12; log[5].topic[2] @ byte 12; log[6].topic[2] @ byte 12
+not found  amount 0.5678:6 as a 32-byte word
+not found  amount 0.5678:6 as bare hex 0x08a9f8
+FOUND      amount 0.5678:18 as a 32-byte word
+           tx.input @ byte 1068; log[5].data @ byte 0; log[6].data @ byte 0
+FOUND      amount 0.5678:18 as bare hex 0x07e13b1777778000
+           tx.input @ byte 1092; log[5].data @ byte 24; log[6].data @ byte 24
+
+3 of 5 patterns appear in plain text. Expected for a shield or unshield; for a private send or swap, look closely.
+
+> python tx_leak_check.py --rpc https://testnet-rpc.rayls.com/ --tx 0x54a37b57d56fcdf4d95d786e8cd971c914ab49402de264d42f2c89dea4d586d8 --address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9 --amount 1.2345:6 --amount 1.2345:18
+Transaction 0x54a37b57d56fcdf4d95d786e8cd971c914ab49402de264d42f2c89dea4d586d8
+  block 25937198  success  gas used 1089303
+  from 0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8
+  to   0x57029f958917c80db8cce0ab02d380fe9778b6c3  value 0 wei
+  calldata 2916 bytes, 15 logs from 5 contracts
+  searched 13104 hex characters
+
+FOUND      address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9
+           tx.input @ byte 628; tx.input @ byte 984; log[1].topic[1] @ byte 12; log[2].topic[1] @ byte 12; log[3].topic[1] @ byte 12; log[4].topic[1] @ byte 12
+not found  amount 1.2345:6 as a 32-byte word
+not found  amount 1.2345:6 as bare hex 0x12d644
+FOUND      amount 1.2345:18 as a 32-byte word
+           tx.input @ byte 1196; log[3].data @ byte 0; log[5].data @ byte 0
+FOUND      amount 1.2345:18 as bare hex 0x1121d33597384000
+           tx.input @ byte 1220; log[3].data @ byte 24; log[5].data @ byte 24
+
+3 of 5 patterns appear in plain text. Expected for a shield or unshield; for a private send or swap, look closely.
+
+>
