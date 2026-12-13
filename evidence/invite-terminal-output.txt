@@ -1,0 +1,70 @@
+Leak check of the two transactions of one private invite on the Rayls Public Chain Testnet (Enygma Public, testnet pilot).
+Run on 11 Dec 2026 with tx_leak_check.py (Python standard library only; it only reads from the chain).
+Invite created and claimed on 10 Dec 2026 between two accounts that belong to the same person (test amounts).
+The invite link itself is deliberately not included here.
+
+The last --amount in each command is a control: it is the RLS commission transfer that the public explorer already shows,
+so the search is expected to find it.
+
+Figures read from the Enygma Public app and the testnet explorer on 10 Dec 2026 (not produced by the script):
+  Invite funded with:                                              508 RLS
+  Creating the invite: gas 76.80 RLS + 15% commission 11.52 RLS =  88.32 RLS (total fee shown by the app)
+  Claiming the invite: gas 220.80 RLS + 15% commission 33.12 RLS = 253.92 RLS (taken out of the invite)
+  Received by the second account: 254.08 RLS (508 minus 253.92, my arithmetic)
+  Chain fee paid by the relayer, shown by the explorer (USDr):
+    create  0.073819392   (10 Dec 2026, 21:32:32 UTC+05:30)
+    claim   0.075450384   (10 Dec 2026, 22:03:44 UTC+05:30)
+  All tokens are testnet tokens. The charges say nothing about production costs.
+
+Earlier runs of the same script: see evidence/terminal-output.txt (shield, public send, unshield, 28 Nov 2026) and
+evidence/dvp-terminal-output.txt (a DvP trade, 1 Dec 2026) in the same repo.
+
+How to read the result: the eight patterns are the two addresses, 508 and 254.08 (each as a 32-byte word and as bare hex),
+and the two usernames. The control is the commission amount, also in two encodings. The script's summary line counts all
+ten, so "2 of 10" means the two encodings of the control. None of the eight appeared.
+
+> python3 tx_leak_check.py --rpc https://testnet-rpc.rayls.com/ --tx 0xa2d4385b61d248d6496275cb169078bbec7f5b5767940d0db9a034d65bd147ed --address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9 --address 0x8bf6adCEa4b9290FEd1a18027471c5983580C4C3 --amount 508:18 --amount 254.08:18 --text crestedcape --text mrwick --amount 11.52:18
+Transaction 0xa2d4385b61d248d6496275cb169078bbec7f5b5767940d0db9a034d65bd147ed
+  block 27868243  success  gas used 1537904
+  from 0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8
+  to   0x57029f958917c80db8cce0ab02d380fe9778b6c3  value 0 wei
+  calldata 5572 bytes, 10 logs from 4 contracts
+  searched 22056 hex characters
+
+not found  address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9
+not found  address 0x8bf6adCEa4b9290FEd1a18027471c5983580C4C3
+not found  amount 508:18 as a 32-byte word
+not found  amount 508:18 as bare hex 0x1b89ea8c802a700000
+not found  amount 254.08:18 as a 32-byte word
+not found  amount 254.08:18 as bare hex 0x0dc6117dd393400000
+FOUND      amount 11.52:18 as a 32-byte word
+           log[8].data @ byte 0; log[9].data @ byte 64
+FOUND      amount 11.52:18 as bare hex 0x9fdf42f6e4800000
+           log[8].data @ byte 24; log[9].data @ byte 88
+not found  text "crestedcape"
+not found  text "mrwick"
+
+2 of 10 patterns appear in plain text. Expected for a shield or unshield; for a private send or swap, look closely.
+
+> python3 tx_leak_check.py --rpc https://testnet-rpc.rayls.com/ --tx 0xc907262ea0b34ff06a525e6763158f75ba9390212bc59af2d4ce66c0d97c1cc0 --address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9 --address 0x8bf6adCEa4b9290FEd1a18027471c5983580C4C3 --amount 508:18 --amount 254.08:18 --text crestedcape --text mrwick --amount 33.12:18
+Transaction 0xc907262ea0b34ff06a525e6763158f75ba9390212bc59af2d4ce66c0d97c1cc0
+  block 27871659  success  gas used 1571883
+  from 0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8
+  to   0x57029f958917c80db8cce0ab02d380fe9778b6c3  value 0 wei
+  calldata 5572 bytes, 10 logs from 4 contracts
+  searched 22056 hex characters
+
+not found  address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9
+not found  address 0x8bf6adCEa4b9290FEd1a18027471c5983580C4C3
+not found  amount 508:18 as a 32-byte word
+not found  amount 508:18 as bare hex 0x1b89ea8c802a700000
+not found  amount 254.08:18 as a 32-byte word
+not found  amount 254.08:18 as bare hex 0x0dc6117dd393400000
+FOUND      amount 33.12:18 as a 32-byte word
+           log[8].data @ byte 0; log[9].data @ byte 64
+FOUND      amount 33.12:18 as bare hex 0x01cba1e085d0f00000
+           log[8].data @ byte 23; log[9].data @ byte 87
+not found  text "crestedcape"
+not found  text "mrwick"
+
+2 of 10 patterns appear in plain text. Expected for a shield or unshield; for a private send or swap, look closely.
