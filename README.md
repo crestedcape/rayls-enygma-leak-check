@@ -15,6 +15,7 @@ public transaction data.
 | `test_tx_leak_check.py` | Runs the script against a mock chain with known contents. A shield-style transaction must be found, a private-looking one must not. |
 | `mutation_check.py` | Breaks the script six ways on purpose and confirms the tests fail each time. |
 | evidence/dvp-terminal-output.txt | The full terminal output of my two DvP checks on 1 December 2026, with the figures I read from the Enygma Public app and the testnet explorer on 30 November 2026. |
+| evidence/invite-terminal-output.txt | My runs of 11 December 2026 on the two transactions of one private invite (creating it and claiming it), with a control. None of the eight patterns appeared; the control was found. |
 
 ## Run it
 
