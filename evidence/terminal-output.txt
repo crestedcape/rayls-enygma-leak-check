@@ -107,4 +107,4 @@ FOUND      amount 1.2345:18 as bare hex 0x1121d33597384000
 
 3 of 5 patterns appear in plain text. Expected for a shield or unshield; for a private send or swap, look closely.
 
->
+> 
