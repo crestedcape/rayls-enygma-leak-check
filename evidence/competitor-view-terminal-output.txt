@@ -1,0 +1,71 @@
+Leak check of one public send and one private send on the Rayls Public Chain Testnet (Enygma Public, testnet pilot).
+Run on 19 Dec 2026 with tx_leak_check.py (Python standard library only; it only reads from the chain).
+Both transactions were made on 18 Dec 2026 between two accounts that belong to the same person (test amounts).
+
+The private-send run has a control: 11.52 RLS is the commission transfer that the public explorer already shows
+for that transaction, so the search is expected to find it. The public-send run has no separate control; its found
+address and amount show that the inputs are right.
+
+Figures read from the Enygma Public app and the testnet explorer on 18 and 19 Dec 2026 (not produced by the script):
+  Public send:   0.3579 RLS, 18 Dec 2026, 23:52 IST (UTC+05:30), block 29145911
+    App fee: 11.85 RLS. The explorer shows 19.32 RLS paid to the gas forwarder and 7.469112 RLS returned,
+    so 11.850888 RLS net (my arithmetic) = 10.30512 + 1.545768 (15% of 10.30512).
+    Chain fee paid by the submitting address, shown by the explorer: 0.010309056 USDr.
+  Private send:  0.4682 RLS, 18 Dec 2026, 23:59 IST (UTC+05:30), block 29146684
+    App fee: 88.32 RLS = gas 76.80 RLS + 15% commission 11.52 RLS (76.80 x 0.15 = 11.52, my arithmetic).
+    The explorer's only token transfer for this transaction is 11.52 RLS.
+    Chain fee paid by the submitting address, shown by the explorer: 0.072560544 USDr.
+  All tokens are testnet tokens. The charges say nothing about production costs.
+
+Earlier runs of the same script: see evidence/terminal-output.txt (shield, public send, unshield and a private send, 28 Nov 2026),
+evidence/dvp-terminal-output.txt (a DvP trade, 1 Dec 2026) and evidence/invite-terminal-output.txt (a private invite,
+11 Dec 2026) in the same repo.
+
+How to read the result: each run searches six patterns: the two addresses, the amount (as a 32-byte word and as bare
+hex) and the two usernames. The private-send run adds the control (11.52, also in two encodings), so its summary line
+counts eight. "2 of 8" means the two encodings of the control. None of the six private-send patterns appeared.
+In the public-send run, "4 of 6" means both addresses and both encodings of the amount. The script's closing
+sentence is the same text every time and does not take the transaction type into account.
+The script reads plain text only, so it says nothing about what the encrypted notes hold.
+
+> python tx_leak_check.py --rpc https://testnet-rpc.rayls.com/ --tx 0xe84c8fa46a44b0bba1182fa0824e886fb887c65876da0ae6171579fc3846cf38 --address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9 --address 0x5d9BE45e60ad32A70e310019C051E27BC349A741 --amount 0.3579:18 --text crestedcape --text kratos
+Transaction 0xe84c8fa46a44b0bba1182fa0824e886fb887c65876da0ae6171579fc3846cf38
+  block 29145911  success  gas used 214772
+  from 0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8
+  to   0x57029f958917c80db8cce0ab02d380fe9778b6c3  value 0 wei
+  calldata 1188 bytes, 11 logs from 4 contracts
+  searched 6096 hex characters
+
+FOUND      address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9
+           tx.input @ byte 404; log[1].topic[1] @ byte 12; log[2].topic[1] @ byte 12; log[3].topic[1] @ byte 12; log[4].topic[1] @ byte 12; log[5].topic[2] @ byte 12
+FOUND      address 0x5d9BE45e60ad32A70e310019C051E27BC349A741
+           tx.input @ byte 696; log[4].topic[2] @ byte 12; log[5].topic[3] @ byte 12
+FOUND      amount 0.3579:18 as a 32-byte word
+           tx.input @ byte 716; log[3].data @ byte 0; log[4].data @ byte 0; log[5].data @ byte 0
+FOUND      amount 0.3579:18 as bare hex 0x04f784275d1cc000
+           tx.input @ byte 740; log[3].data @ byte 24; log[4].data @ byte 24; log[5].data @ byte 24
+not found  text "crestedcape"
+not found  text "kratos"
+
+4 of 6 patterns appear in plain text. Expected for a shield or unshield; for a private send or swap, look closely.
+
+> python tx_leak_check.py --rpc https://testnet-rpc.rayls.com/ --tx 0x7bb875c7e06b5f457d2bdd4ce94530d7c9e3010b40d73efed747836ce717c808 --address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9 --address 0x5d9BE45e60ad32A70e310019C051E27BC349A741 --amount 0.4682:18 --amount 11.52:18 --text crestedcape --text kratos
+Transaction 0x7bb875c7e06b5f457d2bdd4ce94530d7c9e3010b40d73efed747836ce717c808
+  block 29146684  success  gas used 1511678
+  from 0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8
+  to   0x57029f958917c80db8cce0ab02d380fe9778b6c3  value 0 wei
+  calldata 5572 bytes, 10 logs from 4 contracts
+  searched 22056 hex characters
+
+not found  address 0x95d1637ACC497D60a784b0Ef0562269d8F7464f9
+not found  address 0x5d9BE45e60ad32A70e310019C051E27BC349A741
+not found  amount 0.4682:18 as a 32-byte word
+not found  amount 0.4682:18 as bare hex 0x067f616b5bd68000
+FOUND      amount 11.52:18 as a 32-byte word
+           log[8].data @ byte 0; log[9].data @ byte 64
+FOUND      amount 11.52:18 as bare hex 0x9fdf42f6e4800000
+           log[8].data @ byte 24; log[9].data @ byte 88
+not found  text "crestedcape"
+not found  text "kratos"
+
+2 of 8 patterns appear in plain text. Expected for a shield or unshield; for a private send or swap, look closely.
