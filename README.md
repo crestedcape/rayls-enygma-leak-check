@@ -16,6 +16,7 @@ public transaction data.
 | `mutation_check.py` | Breaks the script six ways on purpose and confirms the tests fail each time. |
 | evidence/dvp-terminal-output.txt | The full terminal output of my two DvP checks on 1 December 2026, with the figures I read from the Enygma Public app and the testnet explorer on 30 November 2026. |
 | evidence/invite-terminal-output.txt | My runs of 11 December 2026 on the two transactions of one private invite (creating it and claiming it), with a control. None of the eight patterns appeared; the control was found. |
+| `evidence/competitor-view-terminal-output.txt` | My runs of 19 December 2026 on one public send and one private send (made on 18 December 2026), with a control. The public send showed both addresses and the amount in plain text. None of the six patterns appeared in the private send; the control was found. |
 
 ## Run it
 
