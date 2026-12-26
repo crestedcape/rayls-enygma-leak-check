@@ -5,6 +5,10 @@ Fetches one transaction and its receipt over standard JSON-RPC, then searches th
 log topics and log data for the addresses, amounts and text you name. It only reads from
 the chain. Python 3.8+, standard library only.
 
+If the RPC knows the transaction but returns no receipt, the script asks for the logs another
+way (eth_getBlockReceipts, then eth_getLogs for the block, by hash and by number). If the logs cannot be fetched at
+all, it still searches the calldata and says plainly that the logs were NOT checked.
+
 What it shows: whether your plain-text details are in the public record.
 What it cannot show: what an encrypted payload contains. Only the key holder can read that.
 
@@ -42,6 +46,53 @@ def rpc(url, method, params):
     if out.get("error"):
         sys.exit(f"RPC error from {method}: {out['error']}")
     return out.get("result")
+
+
+def rpc_soft(url, method, params):
+    """Like rpc(), but returns None instead of exiting when the node refuses or fails."""
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={"Content-Type": "application/json", "User-Agent": "tx-leak-check/1.0"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            out = json.load(resp)
+    except Exception:
+        return None
+    if out.get("error"):
+        return None
+    return out.get("result")
+
+
+def fetch_receipt(url, tx_hash, tx):
+    """Return (receipt_like_dict_or_None, source_name)."""
+    receipt = rpc(url, "eth_getTransactionReceipt", [tx_hash])
+    if receipt:
+        return receipt, "eth_getTransactionReceipt"
+    want = tx_hash.lower()
+    block = tx.get("blockNumber")
+    if block:
+        res = rpc_soft(url, "eth_getBlockReceipts", [block])
+        if isinstance(res, list):
+            for r in res:
+                if str(r.get("transactionHash", "")).lower() == want:
+                    return r, "eth_getBlockReceipts"
+    filters = []
+    if tx.get("blockHash"):
+        filters.append(({"blockHash": tx["blockHash"]}, "eth_getLogs (by block hash)"))
+    if block:
+        filters.append(({"fromBlock": block, "toBlock": block}, "eth_getLogs (by block number)"))
+        if tx.get("to"):
+            filters.append(({"fromBlock": block, "toBlock": block, "address": tx["to"]}, "eth_getLogs (block number + contract)"))
+    for flt, name in filters:
+        res = rpc_soft(url, "eth_getLogs", [flt])
+        if isinstance(res, list):
+            logs = [lg for lg in res if str(lg.get("transactionHash", "")).lower() == want]
+            if logs:
+                return {"logs": logs, "status": None, "gasUsed": None}, name
+    return None, None
 
 
 def clean(h):
@@ -124,9 +175,17 @@ def main():
         sys.exit("Give at least one --address, --amount, --text or --hex.")
 
     tx = rpc(args.rpc, "eth_getTransactionByHash", [args.tx])
-    receipt = rpc(args.rpc, "eth_getTransactionReceipt", [args.tx])
-    if not tx or not receipt:
-        sys.exit("Transaction or receipt not found on this RPC (wrong chain, or not indexed yet).")
+    if not tx:
+        sys.exit("Transaction not found on this RPC (wrong chain, or not indexed yet).")
+    receipt, receipt_source = fetch_receipt(args.rpc, args.tx, tx)
+    logs_checked = receipt is not None
+    if not logs_checked:
+        receipt = {"logs": []}
+        print(
+            "WARNING: this RPC knows the transaction but returns no receipt and no logs for it.\n"
+            "         Only the calldata, from and to were searched. Log topics and log data were NOT checked.\n",
+            file=sys.stderr,
+        )
 
     haystacks = fields(tx, receipt)
     searched = sum(len(v) for v in haystacks.values())
@@ -149,13 +208,19 @@ def main():
     meta = {
         "tx": args.tx,
         "block": to_int(tx.get("blockNumber")),
-        "status": "success" if receipt.get("status") in ("0x1", 1) else f"status {receipt.get('status')}",
+        "status": (
+            "success" if receipt.get("status") in ("0x1", 1)
+            else f"status {receipt.get('status')}" if receipt.get("status") is not None
+            else "status unknown"
+        ) if logs_checked else "status unknown (no receipt)",
         "from": tx.get("from"),
         "to": tx.get("to"),
         "value_wei": to_int(tx.get("value")),
-        "gas_used": to_int(receipt.get("gasUsed")),
+        "gas_used": to_int(receipt.get("gasUsed")) if receipt.get("gasUsed") else None,
         "input_bytes": len(clean(tx.get("input"))) // 2,
         "logs": len(logs),
+        "logs_checked": logs_checked,
+        "receipt_source": receipt_source,
         "log_emitters": sorted({log.get("address") for log in logs}),
     }
 
@@ -164,10 +229,14 @@ def main():
         return
 
     print(f"Transaction {args.tx}")
-    print(f"  block {meta['block']}  {meta['status']}  gas used {meta['gas_used']}")
+    gas_txt = meta["gas_used"] if meta["gas_used"] is not None else "n/a"
+    print(f"  block {meta['block']}  {meta['status']}  gas used {gas_txt}")
     print(f"  from {meta['from']}")
     print(f"  to   {meta['to']}  value {meta['value_wei']} wei")
-    print(f"  calldata {meta['input_bytes']} bytes, {meta['logs']} logs from {len(meta['log_emitters'])} contracts")
+    if logs_checked:
+        print(f"  calldata {meta['input_bytes']} bytes, {meta['logs']} logs from {len(meta['log_emitters'])} contracts (via {receipt_source})")
+    else:
+        print(f"  calldata {meta['input_bytes']} bytes, logs NOT AVAILABLE from this RPC")
     print(f"  searched {searched} hex characters\n")
     hits = 0
     for r in results:
@@ -186,11 +255,19 @@ def main():
             f"{hits} of {len(results)} patterns appear in plain text. Expected for a shield or "
             "unshield; for a private send or swap, look closely."
         )
-    else:
+    elif logs_checked:
         print(
             "None of your patterns appear in plain text in the calldata or logs. This checks "
             "plaintext only: encrypted data can still hold them for the key holder."
         )
+    else:
+        print(
+            "None of your patterns appear in plain text in the calldata, from or to. The logs "
+            "were NOT checked because this RPC returned no receipt. This checks plaintext only: "
+            "encrypted data can still hold them for the key holder."
+        )
+    if not logs_checked:
+        print("Note: log topics and log data were not searched. Check them on the explorer's Logs tab.")
 
 
 if __name__ == "__main__":
