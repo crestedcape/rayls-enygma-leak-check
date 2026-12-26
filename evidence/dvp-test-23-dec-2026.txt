@@ -1,0 +1,1357 @@
+EVIDENCE FOR THE DvP TEST IN MY ARTICLE
+How can two banks settle tokenized assets on-chain without revealing their balances to each other?
+
+Test date: 23 December 2026, India time (UTC+05:30)
+Network: Rayls Public Chain Testnet, chain ID 7295799 (0x6f5337), RPC https://testnet-rpc.rayls.com/
+Explorer: https://testnet-explorer.rayls.com/
+Feature tested: Enygma Public, a testnet pilot. Test tokens only, no value.
+Script: tx_leak_check.py in this repo (the version with the receipt and logs fallbacks)
+
+Two accounts that I own took part: account A (sender) and account B (receiver).
+Their usernames and addresses are not published in this file. They appear as <NAME_A>,
+<NAME_B>, <ADDRESS_A> and <ADDRESS_B>. The script searched for the real values.
+Nothing else was changed in the outputs below, apart from removing my computer's
+folder path from each command prompt, and reformatting one curl output and shortening its calldata field.
+
+------------------------------------------------------------------------------
+1. THE TWO TRANSACTIONS
+------------------------------------------------------------------------------
+Offer (account A made it)
+  hash   0xb5beca1e644d4a5b9175d27dc94e05aa6c5c76024df3cdb23c15c7314046f37e
+  block  29,896,619, 17:59:54 IST
+  from   0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8 (the relayer, per docs.rayls.com)
+  to     0x57029f958917c80db8cce0ab02d380fe9778b6c3
+  calldata 13,220 bytes
+  Offered event deadline 1798032480 = 2026-12-23 18:58:00 IST
+
+Settlement (account B accepted)
+  hash   0x6f2a075c2c667f04ce72238409d072d7e1a1ba22edad2fa24e3a6e64701c1d2b
+  block  29,897,285, 18:05:59 IST
+  from   0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8
+  to     0x57029f958917c80db8cce0ab02d380fe9778b6c3
+  calldata 6,244 bytes
+
+Trade: account A gave 0.2468 USDr, account B gave 10.37 RLS.
+Shielded USDr shown by the apps: account A 33.263 -> 33.0162, account B 2.8035 -> 3.0503.
+
+What the --amount values in the commands below are (all with 18 decimals):
+  0.2468 and 10.37                 the two swap amounts
+  33.263, 33.0162, 2.8035, 3.0503  the shielded USDr balances before and after
+  126.96, 110.40, 16.56            offer fee: total, relayer part, treasury part
+  154.56, 134.40, 20.16            settlement fee: total, relayer part, treasury part
+  the four other figures           shielded RLS balances shown by the apps before and after
+
+------------------------------------------------------------------------------
+2. WHAT THE RPC RETURNS
+------------------------------------------------------------------------------
+eth_getTransactionByHash returns both transactions. eth_getTransactionReceipt returns
+null for them, so the script cannot read their logs from this RPC. I therefore read the
+logs from the explorer's Logs tab (sections 5 and 6) and searched that text as well.
+
+>curl -s -X POST https://testnet-rpc.rayls.com/ -H "Content-Type: application/json" -d "{\"jsonrpc\":\"2.0\",\"method\":\"eth_chainId\",\"params\":[],\"id\":1}"
+{"jsonrpc":"2.0","id":1,"result":"0x6f5337"}
+>curl -s -X POST https://testnet-rpc.rayls.com/ -H "Content-Type: application/json" -d "{\"jsonrpc\":\"2.0\",\"method\":\"eth_blockNumber\",\"params\":[],\"id\":1}"
+{"jsonrpc":"2.0","id":1,"result":"0x1c9f482"}
+>curl -s -X POST https://testnet-rpc.rayls.com/ -H "Content-Type: application/json" -d "{\"jsonrpc\":\"2.0\",\"method\":\"eth_getTransactionByHash\",\"params\":[\"0xb5beca1e644d4a5b9175d27dc94e05aa6c5c76024df3cdb23c15c7314046f37e\"],\"id\":1}"
+{
+ "jsonrpc": "2.0",
+ "id": 1,
+ "result": {
+  "type": "0x2",
+  "chainId": "0x6f5337",
+  "nonce": "0x3680",
+  "gas": "0x276394",
+  "maxFeePerGas": "0xd693a4000",
+  "maxPriorityFeePerGas": "0x0",
+  "to": "0x57029f958917c80db8cce0ab02d380fe9778b6c3",
+  "value": "0x0",
+  "accessList": [],
+  "input": "0x28fbd05500000000... (13220 bytes, not repeated here; open Raw input on the explorer, or run the script)",
+  "r": "0x36d5ce635763cc6e9945c79559ea7d35530b9caf7fe93b395fa5d68ea22397d0",
+  "s": "0x7a0723643a3f5add3663533e26418ffe8cdc3184598f88800f409d19d0b3bb54",
+  "yParity": "0x1",
+  "v": "0x1",
+  "hash": "0xb5beca1e644d4a5b9175d27dc94e05aa6c5c76024df3cdb23c15c7314046f37e",
+  "blockHash": "0x2fc52f7f984061398d760f05cf23d728954fd7d18d205746e5b8835acac44a5d",
+  "blockNumber": "0x1c82fab",
+  "transactionIndex": "0x0",
+  "from": "0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8",
+  "gasPrice": "0xb2d05e000"
+ }
+}
+
+> curl -s -X POST https://testnet-rpc.rayls.com/ -H "Content-Type: application/json" -d "{\"jsonrpc\":\"2.0\",\"method\":\"eth_getTransactionReceipt\",\"params\":[\"0xb5beca1e644d4a5b9175d27dc94e05aa6c5c76024df3cdb23c15c7314046f37e\"],\"id\":1}"
+{"jsonrpc":"2.0","id":1,"result":null}
+
+
+------------------------------------------------------------------------------
+3. SCRIPT OUTPUT (calldata, from and to)
+------------------------------------------------------------------------------
+>python tx_leak_check.py --rpc https://testnet-rpc.rayls.com/ --tx 0xb5beca1e644d4a5b9175d27dc94e05aa6c5c76024df3cdb23c15c7314046f37e --address <ADDRESS_A> --address <ADDRESS_B> --amount 0.2468:18 --amount 10.37:18 --amount 33.263:18 --amount 33.0162:18 --amount 8493.8946:18 --amount 8222.7446:18 --amount 2.8035:18 --amount 3.0503:18 --amount 7256.3283:18 --amount 7091.3983:18 --amount 126.96:18 --amount 110.40:18 --amount 16.56:18 --text <NAME_A> --text <NAME_B>
+WARNING: this RPC knows the transaction but returns no receipt and no logs for it.
+         Only the calldata, from and to were searched. Log topics and log data were NOT checked.
+
+Transaction 0xb5beca1e644d4a5b9175d27dc94e05aa6c5c76024df3cdb23c15c7314046f37e
+  block 29896619  status unknown (no receipt)  gas used n/a
+  from 0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8
+  to   0x57029f958917c80db8cce0ab02d380fe9778b6c3  value 0 wei
+  calldata 13220 bytes, logs NOT AVAILABLE from this RPC
+  searched 26520 hex characters
+
+not found  address <ADDRESS_A>
+not found  address <ADDRESS_B>
+not found  amount 0.2468:18 as a 32-byte word
+not found  amount 0.2468:18 as bare hex 0x036ccf4ada910000
+not found  amount 10.37:18 as a 32-byte word
+not found  amount 10.37:18 as bare hex 0x8fe9a40eb0cd0000
+not found  amount 33.263:18 as a 32-byte word
+not found  amount 33.263:18 as bare hex 0x01cd9dea43dbd18000
+not found  amount 33.0162:18 as a 32-byte word
+not found  amount 33.0162:18 as bare hex 0x01ca311af901408000
+not found  amount 8493.8946:18 as a 32-byte word
+not found  amount 8493.8946:18 as bare hex 0x01cc7477881e20a48000
+not found  amount 8222.7446:18 as a 32-byte word
+not found  amount 8222.7446:18 as bare hex 0x01bdc18137bb61798000
+not found  amount 2.8035:18 as a 32-byte word
+not found  amount 2.8035:18 as bare hex 0x26e808657bcec000
+not found  amount 3.0503:18 as a 32-byte word
+not found  amount 3.0503:18 as bare hex 0x2a54d7b0565fc000
+not found  amount 7256.3283:18 as a 32-byte word
+not found  amount 7256.3283:18 as bare hex 0x01895dc8cf2cca22c000
+not found  amount 7091.3983:18 as a 32-byte word
+not found  amount 7091.3983:18 as bare hex 0x01806cebbe02f4f5c000
+FOUND      amount 126.96:18 as a 32-byte word
+           tx.input @ byte 196
+FOUND      amount 126.96:18 as bare hex 0x06e1ec87564b980000
+           tx.input @ byte 219
+not found  amount 110.40:18 as a 32-byte word
+not found  amount 110.40:18 as bare hex 0x05fc1b971363200000
+not found  amount 16.56:18 as a 32-byte word
+not found  amount 16.56:18 as bare hex 0xe5d0f042e8780000
+not found  text "<NAME_A>"
+not found  text "<NAME_B>"
+
+2 of 30 patterns appear in plain text. Expected for a shield or unshield; for a private send or swap, look closely.
+Note: log topics and log data were not searched. Check them on the explorer's Logs tab.
+
+>python tx_leak_check.py --rpc https://testnet-rpc.rayls.com/ --tx 0x6f2a075c2c667f04ce72238409d072d7e1a1ba22edad2fa24e3a6e64701c1d2b --address <ADDRESS_A> --address <ADDRESS_B> --amount 0.2468:18 --amount 10.37:18 --amount 33.263:18 --amount 33.0162:18 --amount 8493.8946:18 --amount 8222.7446:18 --amount 2.8035:18 --amount 3.0503:18 --amount 7256.3283:18 --amount 7091.3983:18 --amount 154.56:18 --amount 134.40:18 --amount 20.16:18 --text <NAME_A> --text <NAME_B>
+WARNING: this RPC knows the transaction but returns no receipt and no logs for it.
+         Only the calldata, from and to were searched. Log topics and log data were NOT checked.
+
+Transaction 0x6f2a075c2c667f04ce72238409d072d7e1a1ba22edad2fa24e3a6e64701c1d2b
+  block 29897285  status unknown (no receipt)  gas used n/a
+  from 0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8
+  to   0x57029f958917c80db8cce0ab02d380fe9778b6c3  value 0 wei
+  calldata 6244 bytes, logs NOT AVAILABLE from this RPC
+  searched 12568 hex characters
+
+not found  address <ADDRESS_A>
+not found  address <ADDRESS_B>
+not found  amount 0.2468:18 as a 32-byte word
+not found  amount 0.2468:18 as bare hex 0x036ccf4ada910000
+not found  amount 10.37:18 as a 32-byte word
+not found  amount 10.37:18 as bare hex 0x8fe9a40eb0cd0000
+not found  amount 33.263:18 as a 32-byte word
+not found  amount 33.263:18 as bare hex 0x01cd9dea43dbd18000
+not found  amount 33.0162:18 as a 32-byte word
+not found  amount 33.0162:18 as bare hex 0x01ca311af901408000
+not found  amount 8493.8946:18 as a 32-byte word
+not found  amount 8493.8946:18 as bare hex 0x01cc7477881e20a48000
+not found  amount 8222.7446:18 as a 32-byte word
+not found  amount 8222.7446:18 as bare hex 0x01bdc18137bb61798000
+not found  amount 2.8035:18 as a 32-byte word
+not found  amount 2.8035:18 as bare hex 0x26e808657bcec000
+not found  amount 3.0503:18 as a 32-byte word
+not found  amount 3.0503:18 as bare hex 0x2a54d7b0565fc000
+not found  amount 7256.3283:18 as a 32-byte word
+not found  amount 7256.3283:18 as bare hex 0x01895dc8cf2cca22c000
+not found  amount 7091.3983:18 as a 32-byte word
+not found  amount 7091.3983:18 as bare hex 0x01806cebbe02f4f5c000
+FOUND      amount 154.56:18 as a 32-byte word
+           tx.input @ byte 196
+FOUND      amount 154.56:18 as bare hex 0x0860f36d1b24600000
+           tx.input @ byte 219
+not found  amount 134.40:18 as a 32-byte word
+not found  amount 134.40:18 as bare hex 0x07492cb7eb14800000
+not found  amount 20.16:18 as a 32-byte word
+not found  amount 20.16:18 as bare hex 0x0117c6b5300fe00000
+not found  text "<NAME_A>"
+not found  text "<NAME_B>"
+
+2 of 30 patterns appear in plain text. Expected for a shield or unshield; for a private send or swap, look closely.
+Note: log topics and log data were not searched. Check them on the explorer's Logs tab.
+
+------------------------------------------------------------------------------
+4. FINDINGS
+------------------------------------------------------------------------------
+Calldata, from address and to address
+  Offer:      only the total fee is in plain text, 126.96 RLS, as a 32-byte word at byte 196.
+  Settlement: only the total fee is in plain text, 154.56 RLS, as a 32-byte word at byte 196.
+  Neither contains either account address, either username, the swap amounts, any balance
+  figure, or the fee parts (110.40, 16.56, 134.40, 20.16).
+
+Logs (read from the explorer text in sections 5 and 6)
+  Settlement: all 17 events read. No account address, username, swap amount or balance.
+  Offer: events 0 to 9 are copied text. Events 10 and 11 (EncryptedNote) and 12 and 13 (Transfer, FeeSettled) I read
+  from screenshots and wrote down by hand (section 6), so the script's text search did not cover those four.
+  Events 10 and 11 hold a vault number, a commitment and two encrypted byte strings that I cannot read.
+  Nothing I could read in any of the logs is an address of mine, a username, a swap amount or a balance.
+  The only amounts in the logs are the fee figures.
+
+Fees
+  Offer FeeSettled:      amount 126.96 = relayerPart 110.40 + treasuryPart 16.56
+  Settlement FeeSettled: amount 154.56 = relayerPart 134.40 + treasuryPart 20.16
+  In both, the treasury part is 15% of the relayer part (0.15 x 110.40 = 16.56, 0.15 x 134.40 = 20.16).
+  Token transfers tab, offer:      one ERC-20 transfer, 16.56 RLS, 0xa5...0Ac8 -> 0x71...8B95
+  Token transfers tab, settlement: one ERC-20 transfer, 20.16 RLS, 0xa5...0Ac8 -> 0x71...8B95
+
+What links the settlement to its offer
+  Offered.commitB (offer, log 6) and Settled.commitB (settlement, log 9) are the same value:
+  20768203074144314143550928709369306745153907618282593976062443864956606512756
+  CoinLocked.nullifier (offer, log 1) and CoinUnlocked.nullifier (settlement, log 1) are the same value:
+  18745795503617639247908781818958136566335429645916048149403230955912695743375
+
+------------------------------------------------------------------------------
+5. EXPLORER TEXT, SETTLEMENT, LOGS TAB (copied as text, unchanged)
+------------------------------------------------------------------------------
+Gas 
+42 Gwei
+
+Rayls Testnet network logo
+Blockchain
+
+Tokens
+
+Charts & stats
+
+API
+Other
+
+/
+Transaction details
+0x6f2a075c2c667f04ce72238409d072d7e1a1ba22edad2fa24e3a6e64701c1d2b
+Details
+Token transfers
+Internal txns
+Logs
+State
+Raw trace
+Address
+SignedRlsRate
+0
+Decode input data
+Method id
+d3320c8e
+Call
+PriceUsed(address indexed signer, uint256 rate, uint256 signedRate, uint256 timestamp)
+Name
+Type
+Indexed?
+Data
+signer
+address
+true
+Identicon for 0x0B5d2D03449DF2D00eBeFefe0b010C2fF02Fcb0A}
+0x0B5d2D03449DF2D00eBeFefe0b010C2fF02Fcb0A
+rate
+uint256
+false
+1000000000000000000000
+signedRate
+uint256
+false
+1095014399439352627487
+timestamp
+uint256
+false
+1798029301
+Topics
+0
+0xd3320c8ea6d3c2fa06ab8fa657c0ec5aab6c41a7d0e729d106c6b400fa20109b
+1
+
+Hex
+0x0000000000000000000000000b5d2d03449df2d00ebefefe0b010c2ff02fcb0a
+Data
+0x00000000000000000000000000000000000000000000003635c9adc5dea0000000000000000000000000000000000000000000000000003b5c60a2a7b850011f000000000000000000000000000000000000000000000000000000006b2bbff5
+Address
+SharedVault
+1
+Decode input data
+Method id
+99565704
+Call
+CoinUnlocked(uint256 indexed vaultId, uint256 indexed treeNumber, uint256 indexed nullifier)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+2
+treeNumber
+uint256
+true
+0
+nullifier
+uint256
+true
+18745795503617639247908781818958136566335429645916048149403230955912695743375
+Topics
+0
+0x99565704f398859b97f9b53066e321c61c6bbdf4176848e0180528b79257b9a0
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000002
+2
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000000
+3
+
+Hex
+0x2971be87d0c2be6a317254ce685346cca63c2d84afa976b61c98d08a748d838f
+Data
+0x
+Address
+SharedVault
+2
+Decode input data
+Method id
+437885c0
+Call
+Nullifier(uint256 indexed vaultId, uint256 indexed treeNumber, uint256 indexed nullifier)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+2
+treeNumber
+uint256
+true
+0
+nullifier
+uint256
+true
+18745795503617639247908781818958136566335429645916048149403230955912695743375
+Topics
+0
+0x437885c05eacc89ce854c46fbeb8290d4c624ea6b561c7a784d86bb5369b2ea3
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000002
+2
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000000
+3
+
+Hex
+0x2971be87d0c2be6a317254ce685346cca63c2d84afa976b61c98d08a748d838f
+Data
+0x
+Address
+SharedVault
+3
+Decode input data
+Method id
+437885c0
+Call
+Nullifier(uint256 indexed vaultId, uint256 indexed treeNumber, uint256 indexed nullifier)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+2
+treeNumber
+uint256
+true
+0
+nullifier
+uint256
+true
+5281460475241032883363315878810756666965356070429705318589415897018323765900
+Topics
+0
+0x437885c05eacc89ce854c46fbeb8290d4c624ea6b561c7a784d86bb5369b2ea3
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000002
+2
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000000
+3
+
+Hex
+0x0bad3360cb343760c685f09e52937e7f855944407bc3f65f02efe003cd290a8c
+Data
+0x
+Address
+SharedVault
+4
+Decode input data
+Method id
+28ec6d3c
+Call
+Commitment(uint256 indexed vaultId, uint256 indexed commitment)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+2
+commitment
+uint256
+true
+20768203074144314143550928709369306745153907618282593976062443864956606512756
+Topics
+0
+0x28ec6d3cf0e771d5a8b44b29744de77a87c1301f68127019d5049968253913b4
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000002
+2
+
+Hex
+0x2dea62e9d03bf7a591fbcf2bc30553d72650af2ed4c5ef7fc5807b3cd7fe7e74
+Data
+0x
+Address
+SharedVault
+5
+Decode input data
+Method id
+28ec6d3c
+Call
+Commitment(uint256 indexed vaultId, uint256 indexed commitment)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+2
+commitment
+uint256
+true
+20565683515368356359761307908437525009439326329287599830260777421741397286170
+Topics
+0
+0x28ec6d3cf0e771d5a8b44b29744de77a87c1301f68127019d5049968253913b4
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000002
+2
+
+Hex
+0x2d77c3ade209275f3c9854d976b3309b34bb7104fcbd942fd43b62f64bf69d1a
+Data
+0x
+Address
+SharedVault
+6
+Decode input data
+Method id
+28ec6d3c
+Call
+Commitment(uint256 indexed vaultId, uint256 indexed commitment)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+2
+commitment
+uint256
+true
+4387303719428891963943436016894744301051396507885891322711832029443655689863
+Topics
+0
+0x28ec6d3cf0e771d5a8b44b29744de77a87c1301f68127019d5049968253913b4
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000002
+2
+
+Hex
+0x09b3203b690f9ca982bc15d5343c54165d22bb6f2bb9a805d8df4ee8f6bf6687
+Data
+0x
+Address
+SharedVault
+7
+Decode input data
+Method id
+28ec6d3c
+Call
+Commitment(uint256 indexed vaultId, uint256 indexed commitment)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+2
+commitment
+uint256
+true
+19164492521223854709690164571726158055954663925201740059174531403912399787509
+Topics
+0
+0x28ec6d3cf0e771d5a8b44b29744de77a87c1301f68127019d5049968253913b4
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000002
+2
+
+Hex
+0x2a5eb7e758635bd7141d2ef87ce564146e7edaf7b56d840b85b273e7d7af95f5
+Data
+0x
+Address
+RelayedPrivateSwaps
+8
+Decode input data
+Method id
+3703497a
+Call
+EncryptedNote(uint256 indexed vaultId, uint256 indexed commitment, bytes ciphertextI, bytes ciphertextII)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+2
+commitment
+uint256
+true
+19164492521223854709690164571726158055954663925201740059174531403912399787509
+ciphertextI
+bytes
+false
+0x63ac150ea9acd7ecaef68197ed6c95e44768367fdb31fc0e5dad4c0a2c4b18f6e7fce0838591d81c5b78f3850c7739d8f314eb32f5d3aca83ef25013274c5b0ba1bb3789b111c4a7a00c574cfd32695bd10fe05d0ad7d174a6210db3bf074d35f29769565aa0dddb1faa8f886019cb43319c66a518ca671b24cc7320319391d79df26cf52fd7902d2af8b1d816868f904954f82f5d8cb1d1f0af1927a933134e04945cbe8ec2ef794ed27c01ec85f79d196b8af1cb26cc6f4aa95a21de0cec2af5334e1638293a78edd0c992f3c256dfb86d7a9e4bc5c33cbfd32280ce7f1dcfe4259705096f88efec768264e2782059f32a6fd5952dd6cefefccf7755fb0ef7c6ab423e2718d16212d24a5ea4f4c38926b55c6dabcb151be2fc5c8c8e6c463bba9641b6ad3663bcba1f0f31bfc121f800e7c2a95ec0320d1b5995e44a3c57fd8a2d4ce7294839752f71d0cd911cdcd7867c2feb09176a3c8cde8578f250ebe8a4ebd69991199c4b4239638e023b6aeca1a2b7c9da88b06af98b4bb1a2abd801756de4bac5c995ae420894a5545b1980e9c604601c3c7a0634957b49d7f63ec79a9b32fcf036ac661a096cee827e23054d539abd9cfb3ec885cce6fb8c5b8c1e522348df158cf4912535abd35949707ff7159dad8bfbbc57052b8206445ce545bf129446f58f56b3e535257542be3f5071115284d368ab035ab707f443f1c4016341f3b3c2e48dcc8072ab710df9308e1e0486f8b57ee3d67bae3fcb26f9cfadc6191bc4b496b170bbbb624f2adcd967166a9d901149f6011b0ed027827a2fd42199bca5445b3ff239e8a701a58382bd46416d6bbf6253f7bea0de82f8d371419de8e0b13651c0409a331328144f98a647fea2e10577b3554ffe88544e7fb48af4d22516b51f343185f84ad1660825895097ee814829dbc0d1471241e9db937a4e5092d58d6d23e2f8d06139b36cb8a776d966786c865bf07a14a0fa41f983a98532defbc5ae6b76495847494d8e251d2d1a561b14b821eb21957e38f4ac100a50527060f4f479d17bfd954312b1add8703fc75ce5f6b41d7eb953ae9750023aaef158506c9ba7c12b6f206f08c9b2c50b0dadc55bc32b80fec14e8b9f65af6faa8d82eab2e451f539c065e9240525a9ffc349bd4b1845cbd6c7d8339c4747f47580817ad0b4f7abfdb83816ad1ab715c699e8d3247beb591933ec19d0aa1158694555dde4126c89b2810cf19a8ea344b2ce8126cef826ad1d894ba60f83b17b21e373db8b7236e6eb5d70512685cf30d84c21e3c2265d4690846bbb441c63b773d4edda4904f58c12a023568988c8a660ce1674ca99eaeba9f4d26d73861a9cc917e9e88809ce76b468c6a3c569dd461a996697310a22f3ca39e325502fc1b0bf832721efe1d917e95d89c7b86e6301886a945994e2950c6f56b9e08937f88ba01fa5b27e755bbc504f55381f87eea8f2ff3a442bc3b22f31783cf6b9e2920ea771ca3c9faebf74673a265645ec8d646113c1bfa8c1a3434562c6c8e303994e
+ciphertextII
+bytes
+false
+0xd0495afb49b866ed31a1bee0489b685a5bcf6bc40bed0b83045fea1760832faa4d593aea2f81dcdd3c489cb33820b2fa330b630f00b9d8113bbd5897bcc87f0528787c8868fa0a3fc48acc10dbd2a325ab8df812c5c2ab12aef2559a248a68a356b568f1bb58a252b817f7df
+Topics
+0
+0x3703497aa5a04538e087fdf04a8711f50aa786fc6bc4bf911fc5ef5459ac34b2
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000002
+2
+
+Hex
+0x2a5eb7e758635bd7141d2ef87ce564146e7edaf7b56d840b85b273e7d7af95f5
+Data
+0x000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000004a0000000000000000000000000000000000000000000000000000000000000044063ac150ea9acd7ecaef68197ed6c95e44768367fdb31fc0e5dad4c0a2c4b18f6e7fce0838591d81c5b78f3850c7739d8f314eb32f5d3aca83ef25013274c5b0ba1bb3789b111c4a7a00c574cfd32695bd10fe05d0ad7d174a6210db3bf074d35f29769565aa0dddb1faa8f886019cb43319c66a518ca671b24cc7320319391d79df26cf52fd7902d2af8b1d816868f904954f82f5d8cb1d1f0af1927a933134e04945cbe8ec2ef794ed27c01ec85f79d196b8af1cb26cc6f4aa95a21de0cec2af5334e1638293a78edd0c992f3c256dfb86d7a9e4bc5c33cbfd32280ce7f1dcfe4259705096f88efec768264e2782059f32a6fd5952dd6cefefccf7755fb0ef7c6ab423e2718d16212d24a5ea4f4c38926b55c6dabcb151be2fc5c8c8e6c463bba9641b6ad3663bcba1f0f31bfc121f800e7c2a95ec0320d1b5995e44a3c57fd8a2d4ce7294839752f71d0cd911cdcd7867c2feb09176a3c8cde8578f250ebe8a4ebd69991199c4b4239638e023b6aeca1a2b7c9da88b06af98b4bb1a2abd801756de4bac5c995ae420894a5545b1980e9c604601c3c7a0634957b49d7f63ec79a9b32fcf036ac661a096cee827e23054d539abd9cfb3ec885cce6fb8c5b8c1e522348df158cf4912535abd35949707ff7159dad8bfbbc57052b8206445ce545bf129446f58f56b3e535257542be3f5071115284d368ab035ab707f443f1c4016341f3b3c2e48dcc8072ab710df9308e1e0486f8b57ee3d67bae3fcb26f9cfadc6191bc4b496b170bbbb624f2adcd967166a9d901149f6011b0ed027827a2fd42199bca5445b3ff239e8a701a58382bd46416d6bbf6253f7bea0de82f8d371419de8e0b13651c0409a331328144f98a647fea2e10577b3554ffe88544e7fb48af4d22516b51f343185f84ad1660825895097ee814829dbc0d1471241e9db937a4e5092d58d6d23e2f8d06139b36cb8a776d966786c865bf07a14a0fa41f983a98532defbc5ae6b76495847494d8e251d2d1a561b14b821eb21957e38f4ac100a50527060f4f479d17bfd954312b1add8703fc75ce5f6b41d7eb953ae9750023aaef158506c9ba7c12b6f206f08c9b2c50b0dadc55bc32b80fec14e8b9f65af6faa8d82eab2e451f539c065e9240525a9ffc349bd4b1845cbd6c7d8339c4747f47580817ad0b4f7abfdb83816ad1ab715c699e8d3247beb591933ec19d0aa1158694555dde4126c89b2810cf19a8ea344b2ce8126cef826ad1d894ba60f83b17b21e373db8b7236e6eb5d70512685cf30d84c21e3c2265d4690846bbb441c63b773d4edda4904f58c12a023568988c8a660ce1674ca99eaeba9f4d26d73861a9cc917e9e88809ce76b468c6a3c569dd461a996697310a22f3ca39e325502fc1b0bf832721efe1d917e95d89c7b86e6301886a945994e2950c6f56b9e08937f88ba01fa5b27e755bbc504f55381f87eea8f2ff3a442bc3b22f31783cf6b9e2920ea771ca3c9faebf74673a265645ec8d646113c1bfa8c1a3434562c6c8e303994e000000000000000000000000000000000000000000000000000000000000006cd0495afb49b866ed31a1bee0489b685a5bcf6bc40bed0b83045fea1760832faa4d593aea2f81dcdd3c489cb33820b2fa330b630f00b9d8113bbd5897bcc87f0528787c8868fa0a3fc48acc10dbd2a325ab8df812c5c2ab12aef2559a248a68a356b568f1bb58a252b817f7df0000000000000000000000000000000000000000
+Address
+RelayedPrivateSwaps
+9
+Decode input data
+Method id
+cc318359
+Call
+Settled(uint256 indexed commitB)
+Name
+Type
+Indexed?
+Data
+commitB
+uint256
+true
+20768203074144314143550928709369306745153907618282593976062443864956606512756
+Topics
+0
+0xcc3183593ff0e17b930d6f19f832ddcf865bf7ef55eb16754850c55ac447b2ad
+1
+
+Hex
+0x2dea62e9d03bf7a591fbcf2bc30553d72650af2ed4c5ef7fc5807b3cd7fe7e74
+Data
+0x
+Address
+Erc20CoinVault
+10
+Decode input data
+Method id
+437885c0
+Call
+Nullifier(uint256 indexed vaultId, uint256 indexed treeNumber, uint256 indexed nullifier)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+1
+treeNumber
+uint256
+true
+0
+nullifier
+uint256
+true
+17549660451977294447893647781455753132487975780706308157629621803239863279881
+Topics
+0
+0x437885c05eacc89ce854c46fbeb8290d4c624ea6b561c7a784d86bb5369b2ea3
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000001
+2
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000000
+3
+
+Hex
+0x26ccc17ce8d4f946daf2bd8ac2716ac1c1b8d75e5d3d8acbfe639ca2e510e109
+Data
+0x
+Address
+Erc20CoinVault
+11
+Decode input data
+Method id
+28ec6d3c
+Call
+Commitment(uint256 indexed vaultId, uint256 indexed commitment)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+1
+commitment
+uint256
+true
+16159280012295796311420634347220805901087589261263476030661891187753249861948
+Topics
+0
+0x28ec6d3cf0e771d5a8b44b29744de77a87c1301f68127019d5049968253913b4
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000001
+2
+
+Hex
+0x23b9d4101f74fbd3949324752d35d8c0b7cbc904c662e1abcdf8fec87496f13c
+Data
+0x
+Address
+Erc20CoinVault
+12
+Decode input data
+Method id
+28ec6d3c
+Call
+Commitment(uint256 indexed vaultId, uint256 indexed commitment)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+1
+commitment
+uint256
+true
+18964543821292321314536961124256190274065565013260483375510125011326162077397
+Topics
+0
+0x28ec6d3cf0e771d5a8b44b29744de77a87c1301f68127019d5049968253913b4
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000001
+2
+
+Hex
+0x29ed8d29de82fb4e745fd3cab1821f9a5361cbe56769db0957d7bc1dc16286d5
+Data
+0x
+Address
+Erc20CoinVault
+13
+Decode input data
+Method id
+3703497a
+Call
+EncryptedNote(uint256 indexed vaultId, uint256 indexed commitment, bytes ciphertextI, bytes ciphertextII)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+1
+commitment
+uint256
+true
+16159280012295796311420634347220805901087589261263476030661891187753249861948
+ciphertextI
+bytes
+false
+0xc2974c9c8e55fd47f009f78a915391b9499b3d77cdb90fbdcae41d23e29d3a355ed020203657ad01e4264f2bf858abd036639de555051ef7747cb21b5c0b4ffa48cb42656a1a324745dd6cb5fd1c462405638d96ed584c7a9f072157e603ba0450f66ccddd7da28228f42179a3e6a4fa092eb9cfa47977a9a7feab81eeaa7525adb0a09c183bbfab02a27f226778528b3ecde58510798a9007247bea493a3b4241ccac925bd9b9ee50e6ca0e02db8557748259bcf5c45086461ac6907e907d8daee9ae27cc1ea149668c6851afd706f7b89dd7d9b5e102dc87754f3f463586dbfa4ede88eb688a9c2b73264f5071a3bfdd27156b3974aa0117e1fec326b4597c8873929a78092e0285af0d7a9b048a56d659dd8adf6844d666702aad83d1cc2c2dd6659b8458f669ced3fcadbc352f7a3a4f12d1f3cd8e1e36cb492a20205d2124eabf491a1e6a38375935958ff85b85d6117d5b16a433cdfc3ed6352aa00b00cd4d3e0514b1f8149b00d144d8961e91c1e3b77245cb825d49ccb2abd71f33ac40b5341606470868006c7c4b36081b1d37d7ff1d1ba54d4ee2cc4314bce833509b8e314151737b596b53baf94bbc86b6c2f6ba667bd6d64fe05c82a2684d45b385f59468a67d26da9e4111cca0133ce67fa39fbbbe7165a2bad412a973e70becbb17a066e79ffd945c377f906197e84079e9038893be652e4e245a5ed0fe25bae52f58bb9d64122a3bb3d50ba522d9fd120c48858ee5423bcf611974ba0cb7be4998d36737b3e046a57ed2130aefb7bdd3c3485f3990791b39b9b6250e9d0205e6f266f3017a4b9c931782a1d6d74bd87077284c0c3a9def0db901d793094271b34f319ca4fd0816957f32abdff63b2a87b5a1a8de8f08afe6cd4e2d8912c7aa694ee97bdee2ff4c06a2340681a51e5cb8b9537b6e8132723af284ffe6b6577e401fff0043200242289b4c5c681a7a48d4437985e88f63b2d31b1c41863275e6b0cc4066d2de1d89358c7d802a2c3efba7fe9bee6d0f1e6efec1b44aee46358fde4b046a5c5100668256e17aed92fc05f285012528064e27c576838ba1f51b86600344925a893a99ca51ccbb75f5ca0df0a599c97023e241f954705e096045ee4d1e793918f365d65544f9eb9292e1a921104850270c87bd009baced8359b23bec9f1c59aa28fc38c3c0638f4c241596c67f863a1af094911d1e22302438503592ea215017aeaa711da97a0dff364d01ae7be615e2f1996cd6a158e5511f6f929d1780f6517a2bc2b65be49343a238b414581517455634e13b19e11467e9a4d3f57f1af9e676451be23b2de202c61b49b7ff3212dd06165ee73189ee8f5d5c5eedd8d9a4f9a28d071eee3e5f0afe8c978c04121703a3116507f9e8ff591d5a130814ef452a80c226d298bf703fad9f71d9489f8833a6e29ad44a0cc52307b9d24d2ebd0a52e479de56f19c6e3348fd92bc1a15d29168fa3482d725b3fd253d4c183dac0d91e020e8873f845036574f89b16c05dab43a21c95e951130c07040ef
+ciphertextII
+bytes
+false
+0x7e7750001c7a81f0f106131a4d72ed217c408cc70aa75b4b57e6a4a2947c160c3f14df747faf9c1cbb5bde7a16035963eebed7b0e3b630898a573fdbe109cfbe1546c276fc105696bb2ae062d7bb8161c7b6884b7089bd7e39c59acb94426cf59c05cb97dedbc108b2111762
+Topics
+0
+0x3703497aa5a04538e087fdf04a8711f50aa786fc6bc4bf911fc5ef5459ac34b2
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000001
+2
+
+Hex
+0x23b9d4101f74fbd3949324752d35d8c0b7cbc904c662e1abcdf8fec87496f13c
+Data
+0x000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000004a00000000000000000000000000000000000000000000000000000000000000440c2974c9c8e55fd47f009f78a915391b9499b3d77cdb90fbdcae41d23e29d3a355ed020203657ad01e4264f2bf858abd036639de555051ef7747cb21b5c0b4ffa48cb42656a1a324745dd6cb5fd1c462405638d96ed584c7a9f072157e603ba0450f66ccddd7da28228f42179a3e6a4fa092eb9cfa47977a9a7feab81eeaa7525adb0a09c183bbfab02a27f226778528b3ecde58510798a9007247bea493a3b4241ccac925bd9b9ee50e6ca0e02db8557748259bcf5c45086461ac6907e907d8daee9ae27cc1ea149668c6851afd706f7b89dd7d9b5e102dc87754f3f463586dbfa4ede88eb688a9c2b73264f5071a3bfdd27156b3974aa0117e1fec326b4597c8873929a78092e0285af0d7a9b048a56d659dd8adf6844d666702aad83d1cc2c2dd6659b8458f669ced3fcadbc352f7a3a4f12d1f3cd8e1e36cb492a20205d2124eabf491a1e6a38375935958ff85b85d6117d5b16a433cdfc3ed6352aa00b00cd4d3e0514b1f8149b00d144d8961e91c1e3b77245cb825d49ccb2abd71f33ac40b5341606470868006c7c4b36081b1d37d7ff1d1ba54d4ee2cc4314bce833509b8e314151737b596b53baf94bbc86b6c2f6ba667bd6d64fe05c82a2684d45b385f59468a67d26da9e4111cca0133ce67fa39fbbbe7165a2bad412a973e70becbb17a066e79ffd945c377f906197e84079e9038893be652e4e245a5ed0fe25bae52f58bb9d64122a3bb3d50ba522d9fd120c48858ee5423bcf611974ba0cb7be4998d36737b3e046a57ed2130aefb7bdd3c3485f3990791b39b9b6250e9d0205e6f266f3017a4b9c931782a1d6d74bd87077284c0c3a9def0db901d793094271b34f319ca4fd0816957f32abdff63b2a87b5a1a8de8f08afe6cd4e2d8912c7aa694ee97bdee2ff4c06a2340681a51e5cb8b9537b6e8132723af284ffe6b6577e401fff0043200242289b4c5c681a7a48d4437985e88f63b2d31b1c41863275e6b0cc4066d2de1d89358c7d802a2c3efba7fe9bee6d0f1e6efec1b44aee46358fde4b046a5c5100668256e17aed92fc05f285012528064e27c576838ba1f51b86600344925a893a99ca51ccbb75f5ca0df0a599c97023e241f954705e096045ee4d1e793918f365d65544f9eb9292e1a921104850270c87bd009baced8359b23bec9f1c59aa28fc38c3c0638f4c241596c67f863a1af094911d1e22302438503592ea215017aeaa711da97a0dff364d01ae7be615e2f1996cd6a158e5511f6f929d1780f6517a2bc2b65be49343a238b414581517455634e13b19e11467e9a4d3f57f1af9e676451be23b2de202c61b49b7ff3212dd06165ee73189ee8f5d5c5eedd8d9a4f9a28d071eee3e5f0afe8c978c04121703a3116507f9e8ff591d5a130814ef452a80c226d298bf703fad9f71d9489f8833a6e29ad44a0cc52307b9d24d2ebd0a52e479de56f19c6e3348fd92bc1a15d29168fa3482d725b3fd253d4c183dac0d91e020e8873f845036574f89b16c05dab43a21c95e951130c07040ef000000000000000000000000000000000000000000000000000000000000006c7e7750001c7a81f0f106131a4d72ed217c408cc70aa75b4b57e6a4a2947c160c3f14df747faf9c1cbb5bde7a16035963eebed7b0e3b630898a573fdbe109cfbe1546c276fc105696bb2ae062d7bb8161c7b6884b7089bd7e39c59acb94426cf59c05cb97dedbc108b21117620000000000000000000000000000000000000000
+Address
+Erc20CoinVault
+14
+Decode input data
+Method id
+3703497a
+Call
+EncryptedNote(uint256 indexed vaultId, uint256 indexed commitment, bytes ciphertextI, bytes ciphertextII)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+1
+commitment
+uint256
+true
+18964543821292321314536961124256190274065565013260483375510125011326162077397
+ciphertextI
+bytes
+false
+0xbe8ab3d59548da06a55c1a3d4172423f6efaadab5db6a23d5a8af4e840174ac46d710b9fc89174569011483236b6cc88b5f5dc001cfe01c2699c4cccab2f73db57a3cccef323a2a12e4fa5703e844206cf7c6715479d7c511cb220a57b835dcbd2e76944d43a59ee0be0f139ca4b5adee4f36dd0f041d541097507ce529f1473bacbdf6ad8dfaed704807aa2fd32034325e0fb9f01a31a7903f5eadf0944d5ab449ee3ac76fa8626afae0b3009c010b2afbb4bc17f034252f9dcfac585f0616838454a1ebf67a115e1774ce5ec0a8881ab17b8327bbce2b716c6952f38ba7d8ef7ef6a14b5b68ee2b8f6e2862a17c142deb3e84414f67388f71c5cc9845f9485a8c20a6bfc62b906a486124163bfa9c43a2489b4c33feeb086baa3330b73e448e6e24e73322a729bd712136a2e1fc5b25bf9640a94762751185f9e99906a3677c7c981061e22a5a45afad3b0a948fa04c66052ef6b81b9ee3a75cef6f2327e20b66af42b874ffdd3f199fdc83f4c0b34c9ccfe114238407184312adadfcc25840c4c30a38c53fe38c5e7475583da04578779982b830425d0341fc0f6fa00ce9b01798f8e13cf247ea782a2d115dd78179ecca8c987cbd0b90011dc4fec03ac7e31c2b8b1989b929332f380d061bf5e66a1a56261b9ab9dfadd60e366430612b027b6287ef73e5db32cc0a3a4ac1055f4e072d6cce4f98d762039012ec9f4e77cca6c646fc3c786ffc8a98425998b15e1df8dcb5343d32d2cad397b1a5e686cd56a204ad7612dcf5a84c69688b37e992a2813f73aee63a4dde9827e85bcebe3ec482b634e56041dcb0aba7f33543ef387e57e44621291796fd74bfd6520d83122345cbd9c22cda6aaef53343098038cfb8f127753f1b2edb7b18300354c9337d1544d194a53fa28bc3e56de1476f9c4323aa7eacb030ddf2edef83731b6cd30cfd3b04f31bb13cc5d37d7248304ef86ab9d40612264d637509617df6a9e159851b1cfea2004b60af2e8d184564033224b88ec671c82c7cf8c89a048e2df1940d279c7b2350976218d252ddd268a46845a0a486b7340994e1faa562a14891bf2499bc23ac4055ab67bfbef19473e922994447845c86f2739e5a50d306cab5fcc0f8a40d9cf53fd7c0781acd658ae0f8b2864ae0903983c9be2b5cce65cf17ebc8feac7a73d099c5130d64af5c90e7245c40b5e181a19c952095d36d2ebd56b98c11f87f676f123db5fb2b603830899d58c5fba13d368c2405727f3fa63bbe26de756dc12796413a0842ff30dd8c62fdb03475dc6a75008be1bc53e76c4c3d92061c92d672cf72386ab0048cd241102c89ff1908e53af12016ac33c9c0f7f627c277bc524d92bf624481bcd14ff022435253e20dfcf84aa3979196ac6dec63a16a320b4ba983c20aadce3b8a4e04a239470b2eabaa151d39c1ae7774b7f570e442750b3f12b72610a03d4c0ac2b149a0a62d1688b35ff0e397de6186e183e90c26a138f6815fd68927915d9b4356558e06adaa61c0310be019c714b5dedc1d1b6c6
+ciphertextII
+bytes
+false
+0xe5bdb25b82ca578c91e441227418b28b5e802b09b4983cb7d19fb08bf1d2a82373b5645941c9acdf88a4e682cfb7048a2852d4890f7045ae72fe47e7a216d68873e6110711d573d42360f9be769340a85da78e4227b06bd0dcd727d19d99b5b5e4e2c97fcfe9f9a6f5c280d6
+Topics
+0
+0x3703497aa5a04538e087fdf04a8711f50aa786fc6bc4bf911fc5ef5459ac34b2
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000001
+2
+
+Hex
+0x29ed8d29de82fb4e745fd3cab1821f9a5361cbe56769db0957d7bc1dc16286d5
+Data
+0x000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000004a00000000000000000000000000000000000000000000000000000000000000440be8ab3d59548da06a55c1a3d4172423f6efaadab5db6a23d5a8af4e840174ac46d710b9fc89174569011483236b6cc88b5f5dc001cfe01c2699c4cccab2f73db57a3cccef323a2a12e4fa5703e844206cf7c6715479d7c511cb220a57b835dcbd2e76944d43a59ee0be0f139ca4b5adee4f36dd0f041d541097507ce529f1473bacbdf6ad8dfaed704807aa2fd32034325e0fb9f01a31a7903f5eadf0944d5ab449ee3ac76fa8626afae0b3009c010b2afbb4bc17f034252f9dcfac585f0616838454a1ebf67a115e1774ce5ec0a8881ab17b8327bbce2b716c6952f38ba7d8ef7ef6a14b5b68ee2b8f6e2862a17c142deb3e84414f67388f71c5cc9845f9485a8c20a6bfc62b906a486124163bfa9c43a2489b4c33feeb086baa3330b73e448e6e24e73322a729bd712136a2e1fc5b25bf9640a94762751185f9e99906a3677c7c981061e22a5a45afad3b0a948fa04c66052ef6b81b9ee3a75cef6f2327e20b66af42b874ffdd3f199fdc83f4c0b34c9ccfe114238407184312adadfcc25840c4c30a38c53fe38c5e7475583da04578779982b830425d0341fc0f6fa00ce9b01798f8e13cf247ea782a2d115dd78179ecca8c987cbd0b90011dc4fec03ac7e31c2b8b1989b929332f380d061bf5e66a1a56261b9ab9dfadd60e366430612b027b6287ef73e5db32cc0a3a4ac1055f4e072d6cce4f98d762039012ec9f4e77cca6c646fc3c786ffc8a98425998b15e1df8dcb5343d32d2cad397b1a5e686cd56a204ad7612dcf5a84c69688b37e992a2813f73aee63a4dde9827e85bcebe3ec482b634e56041dcb0aba7f33543ef387e57e44621291796fd74bfd6520d83122345cbd9c22cda6aaef53343098038cfb8f127753f1b2edb7b18300354c9337d1544d194a53fa28bc3e56de1476f9c4323aa7eacb030ddf2edef83731b6cd30cfd3b04f31bb13cc5d37d7248304ef86ab9d40612264d637509617df6a9e159851b1cfea2004b60af2e8d184564033224b88ec671c82c7cf8c89a048e2df1940d279c7b2350976218d252ddd268a46845a0a486b7340994e1faa562a14891bf2499bc23ac4055ab67bfbef19473e922994447845c86f2739e5a50d306cab5fcc0f8a40d9cf53fd7c0781acd658ae0f8b2864ae0903983c9be2b5cce65cf17ebc8feac7a73d099c5130d64af5c90e7245c40b5e181a19c952095d36d2ebd56b98c11f87f676f123db5fb2b603830899d58c5fba13d368c2405727f3fa63bbe26de756dc12796413a0842ff30dd8c62fdb03475dc6a75008be1bc53e76c4c3d92061c92d672cf72386ab0048cd241102c89ff1908e53af12016ac33c9c0f7f627c277bc524d92bf624481bcd14ff022435253e20dfcf84aa3979196ac6dec63a16a320b4ba983c20aadce3b8a4e04a239470b2eabaa151d39c1ae7774b7f570e442750b3f12b72610a03d4c0ac2b149a0a62d1688b35ff0e397de6186e183e90c26a138f6815fd68927915d9b4356558e06adaa61c0310be019c714b5dedc1d1b6c6000000000000000000000000000000000000000000000000000000000000006ce5bdb25b82ca578c91e441227418b28b5e802b09b4983cb7d19fb08bf1d2a82373b5645941c9acdf88a4e682cfb7048a2852d4890f7045ae72fe47e7a216d68873e6110711d573d42360f9be769340a85da78e4227b06bd0dcd727d19d99b5b5e4e2c97fcfe9f9a6f5c280d60000000000000000000000000000000000000000
+Address
+ERC1967Proxy
+15
+Decode input data
+Method id
+ddf252ad
+Call
+Transfer(address indexed from, address indexed to, uint256 value)
+Name
+Type
+Indexed?
+Data
+from
+address
+true
+Identicon for 0xa5f0C684EB49866a9f62f901Cd85f98a19DA0Ac8}
+0xa5f0C684EB49866a9f62f901Cd85f98a19DA0Ac8
+to
+address
+true
+Identicon for 0x71AF09966CBED4434ccA97c40Fa38B8083548B95}
+0x71AF09966CBED4434ccA97c40Fa38B8083548B95
+value
+uint256
+false
+20160000000000000000
+Topics
+0
+0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef
+1
+
+Hex
+0x000000000000000000000000a5f0c684eb49866a9f62f901cd85f98a19da0ac8
+2
+
+Hex
+0x00000000000000000000000071af09966cbed4434cca97c40fa38b8083548b95
+Data
+0x00000000000000000000000000000000000000000000000117c6b5300fe00000
+Address
+EnygmaRelay
+16
+Decode input data
+Method id
+bac534ed
+Call
+FeeSettled(bytes32 indexed action, address indexed token, uint256 amount, uint256 relayerPart, uint256 treasuryPart)
+Name
+Type
+Indexed?
+Data
+action
+bytes32
+true
+0x63b61a3cd5d353d0275c0a400a17636234401ed9a211ea8a36b0f68797cf1cc0
+token
+address
+true
+Identicon for 0x07e17E17e17E17e17e17e17E17E17E17E17e17EA}
+0x07e17E17e17E17e17e17e17E17E17E17E17e17EA
+amount
+uint256
+false
+154560000000000000000
+relayerPart
+uint256
+false
+134400000000000000000
+treasuryPart
+uint256
+false
+20160000000000000000
+Topics
+0
+0xbac534ed273a49035167614a22829758f52abba786d3ee3f6fd577323da5ed7b
+1
+
+Hex
+0x63b61a3cd5d353d0275c0a400a17636234401ed9a211ea8a36b0f68797cf1cc0
+2
+
+Hex
+0x00000000000000000000000007e17e17e17e17e17e17e17e17e17e17e17e17ea
+Data
+0x00000000000000000000000000000000000000000000000860f36d1b24600000000000000000000000000000000000000000000000000007492cb7eb1480000000000000000000000000000000000000000000000000000117c6b5300fe00000
+Made with
+Scan, inspect, and analyze EVM based blockchains with Blockscout, a blockchain explorer for Ethereum networks.
+
+Backend: v12.0.4
+
+Copyright © Blockscout Limited 2023-2026
+
+Rayls
+
+Discord
+X (ex-Twitter)
+LinkedIn
+YouTube
+Rayls Testnet transaction 0x6f2a075c2c667f04ce72238409d072d7e1a1ba22edad2fa24e3a6e64701c1d2b | Blockscout
+
+------------------------------------------------------------------------------
+6. EXPLORER TEXT, OFFER, LOGS TAB
+------------------------------------------------------------------------------
+Events 0 to 9 below were copied as text, unchanged.
+Gas 
+42 Gwei
+
+Rayls Testnet network logo
+Blockchain
+
+Tokens
+
+Charts & stats
+
+API
+Other
+
+/
+Transaction details
+0xb5beca1e644d4a5b9175d27dc94e05aa6c5c76024df3cdb23c15c7314046f37e
+Details
+Token transfers
+Internal txns
+Logs
+State
+Raw trace
+Address
+SignedRlsRate
+0
+Decode input data
+Method id
+d3320c8e
+Call
+PriceUsed(address indexed signer, uint256 rate, uint256 signedRate, uint256 timestamp)
+Name
+Type
+Indexed?
+Data
+signer
+address
+true
+Identicon for 0x0B5d2D03449DF2D00eBeFefe0b010C2fF02Fcb0A}
+0x0B5d2D03449DF2D00eBeFefe0b010C2fF02Fcb0A
+rate
+uint256
+false
+1000000000000000000000
+signedRate
+uint256
+false
+1095014399439352627487
+timestamp
+uint256
+false
+1798028992
+Topics
+0
+0xd3320c8ea6d3c2fa06ab8fa657c0ec5aab6c41a7d0e729d106c6b400fa20109b
+1
+
+Hex
+0x0000000000000000000000000b5d2d03449df2d00ebefefe0b010c2ff02fcb0a
+Data
+0x00000000000000000000000000000000000000000000003635c9adc5dea0000000000000000000000000000000000000000000000000003b5c60a2a7b850011f000000000000000000000000000000000000000000000000000000006b2bbec0
+Address
+SharedVault
+1
+Decode input data
+Method id
+c8eaa7db
+Call
+CoinLocked(uint256 indexed vaultId, uint256 indexed treeNumber, uint256 indexed nullifier)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+2
+treeNumber
+uint256
+true
+0
+nullifier
+uint256
+true
+18745795503617639247908781818958136566335429645916048149403230955912695743375
+Topics
+0
+0xc8eaa7dbe0dbc197d16b8865000145390f3f5d135c5cf66d7683e18527e83d97
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000002
+2
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000000
+3
+
+Hex
+0x2971be87d0c2be6a317254ce685346cca63c2d84afa976b61c98d08a748d838f
+Data
+0x
+Address
+RelayedPrivateSwaps
+2
+Decode input data
+Method id
+3703497a
+Call
+EncryptedNote(uint256 indexed vaultId, uint256 indexed commitment, bytes ciphertextI, bytes ciphertextII)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+2
+commitment
+uint256
+true
+20768203074144314143550928709369306745153907618282593976062443864956606512756
+ciphertextI
+bytes
+false
+0x7787354c658376f1be24fc88548aa8e585f2381b91881281a44e3b87e3deb20f4b4306b6973ef3915790cb3f4a07cac0e3eed61a18bf1e7aac69bcfa8a27cc1c95a944f28c976d57ec07143f80cd62e78d15d44bda50e32438c1c8e623c3856f262c82c0ec400fa9403c1385678d166c332a3a54bd6bce8b32a411ea652ba0ed57bf96ac15034adc9297429f9e5374047c7a90f0671262d4bf5e7753a02d59b2bb3eff803f8f300927780010926e3dcbbb6003be3d6530f9c03bdf95fa5a69b5cf3b31904195a87859d92336698dddfca0194c5efe56dc569a2f6e6ba7353594369a7cadb92b2f7cf38ab34548c7e2a95e6c0846208c94230751b4600a996b55add5ff2ac7499fab6046495eb1c7c0b9afc178cdeced9589d82d0b2e81163d1211833ce53c92595d3f4098f6893ed2b0a786dc3afad31b33da558b4ed71d709763830c925f98474e8ce5fce2de97c9a623b8c1373ecb6e673c318180926eb5b1e5ce2987a714493d61c30c9bd51147399c18e87f66bff51e3b33721f196851b151f66f4f2b8518e537402254154a4a8884e88f656d130abc9905354a6191f0f28702d89144f8f5601782a6eaffd49dbd2c7b18274bafa1548b1a6cd6b81ac8f20a052fbd813dfcb0f055a8c1e984d44c8da07bde6e81dc336e0f746fef766a6fb7d75414cec738e1488d117a49a2f98273914b6477d0d8c919f47e44b6e18c865983bbae8328c4cf44da0198f70be1dd55102b35a900c0d52304613dce1f9b51f829631db6cac9f0ec6db41306c7acc00e362a8ae84afd518446e1b0095d3115a1c99ace3f0cb1e26b3dd049f94d68d3281dee5567cb5a23430586f2206a0de7adefb271f3f690f16dcf5b62d629dfc3d5b3b6bb285e0bf0af2186e382812fceecf80e794ac6135b0bc1c2c0f8f871bd087b820ea4d37a365c38c0db298de5582e0a9af58a29d1ad5ac3cf419ab24699758d7a749e8a8ab1633e6430413debdba6815f7fb4294d5ddde39377908b43fffaab1fa005c9d8742aa7e95565bbe6553655b13424488b7662a130779d08f956b54ef2c717c25ed19634284a629f5e2c96994dc9964d353ad9cd852fbc9fa3059970b51cbbbccf1cf0dd4fa21192edec9e2888d04113b96feeebb2f0aa0d5618bb88c694848acdd63d35325882eade776e2d59fa2f298be91a9113d1b5143676cc63974b445e4da1e3d745a4cde544706104b0cc4c57f80f77847e008717fa095cac06e9810d12736474c78d5196a22ed0ef41d61d2edbda80dfb89852c61af8235842c818de12444c426636073ab57569d69a233b5c09065c8b4fd37b8f703065bd52756d725a1b6cd5d79ff255b23cad4d4a90e97df36e1201d3d4a26b7ce7edd8d22e7ab2156069b8a76d55f82274ee94685b443f51d9ff406783223dd93867a0e84135cbd75708f175c2f1745aba2e046118a02c797aa6ebab87f81ba56cfd6b20a1f127644814f57699ce02e5188e9fb501b3a2a9a2e25c175dadde9fbb8404309046450e4ee8b1117f18d8e371
+ciphertextII
+bytes
+false
+0x926f8f76d8ed431ffcc646f4ad5c2560db6be2541beeb52a5956e928b14b49d0f219b2735890ce9ba53ae42f9eaa563e9cd6c0e9f54aa905ea7d0ebf40b46836c1582c664c562d8ba560bbc3a1ebc8d39d014475c49261101bc580067183a78916ae4ed554074543c5d396b2
+Topics
+0
+0x3703497aa5a04538e087fdf04a8711f50aa786fc6bc4bf911fc5ef5459ac34b2
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000002
+2
+
+Hex
+0x2dea62e9d03bf7a591fbcf2bc30553d72650af2ed4c5ef7fc5807b3cd7fe7e74
+Data
+0x000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000004a000000000000000000000000000000000000000000000000000000000000004407787354c658376f1be24fc88548aa8e585f2381b91881281a44e3b87e3deb20f4b4306b6973ef3915790cb3f4a07cac0e3eed61a18bf1e7aac69bcfa8a27cc1c95a944f28c976d57ec07143f80cd62e78d15d44bda50e32438c1c8e623c3856f262c82c0ec400fa9403c1385678d166c332a3a54bd6bce8b32a411ea652ba0ed57bf96ac15034adc9297429f9e5374047c7a90f0671262d4bf5e7753a02d59b2bb3eff803f8f300927780010926e3dcbbb6003be3d6530f9c03bdf95fa5a69b5cf3b31904195a87859d92336698dddfca0194c5efe56dc569a2f6e6ba7353594369a7cadb92b2f7cf38ab34548c7e2a95e6c0846208c94230751b4600a996b55add5ff2ac7499fab6046495eb1c7c0b9afc178cdeced9589d82d0b2e81163d1211833ce53c92595d3f4098f6893ed2b0a786dc3afad31b33da558b4ed71d709763830c925f98474e8ce5fce2de97c9a623b8c1373ecb6e673c318180926eb5b1e5ce2987a714493d61c30c9bd51147399c18e87f66bff51e3b33721f196851b151f66f4f2b8518e537402254154a4a8884e88f656d130abc9905354a6191f0f28702d89144f8f5601782a6eaffd49dbd2c7b18274bafa1548b1a6cd6b81ac8f20a052fbd813dfcb0f055a8c1e984d44c8da07bde6e81dc336e0f746fef766a6fb7d75414cec738e1488d117a49a2f98273914b6477d0d8c919f47e44b6e18c865983bbae8328c4cf44da0198f70be1dd55102b35a900c0d52304613dce1f9b51f829631db6cac9f0ec6db41306c7acc00e362a8ae84afd518446e1b0095d3115a1c99ace3f0cb1e26b3dd049f94d68d3281dee5567cb5a23430586f2206a0de7adefb271f3f690f16dcf5b62d629dfc3d5b3b6bb285e0bf0af2186e382812fceecf80e794ac6135b0bc1c2c0f8f871bd087b820ea4d37a365c38c0db298de5582e0a9af58a29d1ad5ac3cf419ab24699758d7a749e8a8ab1633e6430413debdba6815f7fb4294d5ddde39377908b43fffaab1fa005c9d8742aa7e95565bbe6553655b13424488b7662a130779d08f956b54ef2c717c25ed19634284a629f5e2c96994dc9964d353ad9cd852fbc9fa3059970b51cbbbccf1cf0dd4fa21192edec9e2888d04113b96feeebb2f0aa0d5618bb88c694848acdd63d35325882eade776e2d59fa2f298be91a9113d1b5143676cc63974b445e4da1e3d745a4cde544706104b0cc4c57f80f77847e008717fa095cac06e9810d12736474c78d5196a22ed0ef41d61d2edbda80dfb89852c61af8235842c818de12444c426636073ab57569d69a233b5c09065c8b4fd37b8f703065bd52756d725a1b6cd5d79ff255b23cad4d4a90e97df36e1201d3d4a26b7ce7edd8d22e7ab2156069b8a76d55f82274ee94685b443f51d9ff406783223dd93867a0e84135cbd75708f175c2f1745aba2e046118a02c797aa6ebab87f81ba56cfd6b20a1f127644814f57699ce02e5188e9fb501b3a2a9a2e25c175dadde9fbb8404309046450e4ee8b1117f18d8e371000000000000000000000000000000000000000000000000000000000000006c926f8f76d8ed431ffcc646f4ad5c2560db6be2541beeb52a5956e928b14b49d0f219b2735890ce9ba53ae42f9eaa563e9cd6c0e9f54aa905ea7d0ebf40b46836c1582c664c562d8ba560bbc3a1ebc8d39d014475c49261101bc580067183a78916ae4ed554074543c5d396b20000000000000000000000000000000000000000
+Address
+RelayedPrivateSwaps
+3
+Decode input data
+Method id
+3703497a
+Call
+EncryptedNote(uint256 indexed vaultId, uint256 indexed commitment, bytes ciphertextI, bytes ciphertextII)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+2
+commitment
+uint256
+true
+20565683515368356359761307908437525009439326329287599830260777421741397286170
+ciphertextI
+bytes
+false
+0xdd617769313b9c4d1e98d7f6ec22b86177e2e602bbbeb0b9174d0a6d81e577f65213db97ec2509dbbdafed557f07baa1a271029c9f24d33658f5e9cb54b378d9c86efde50975c903c9177ffe79cb9ab68f7db8afd29b4a2d09fc29e8c08de7c9c01e2897cc913196f5b1f0c5c717797816b38b7aa91a5d5b9d006e1bc5c3f4f5f49964537ccb32311c58ef661291ceaba93feff29b8b4dad49d8432ab12615fd99d08cbf5ad981a742d82daae46b4de7d257303efbe0e911d059a93096a4a9ae53fa8ad331b12dfcc5ddaf196f6c2eb34d55b0b4689e33003659a5c1041347c0f8c41f80f9dc009a5be1364a6b04d5d10860a1adf4f9ba9cfb5abf1e24d9540803f6998590f1b1d89beef9fdf5ad417c344be633478cb6bea98442871b5d713c434edeb34054d0e793e2d6f8aa5497bd055535e2c75d950e8f1f1021d57850db2a3b08eab3c84824c6cf1f644867847b8f41f029bde62ead83e09067326c9c46c03bb3a1f362802f4065deb19eb3ca5fe33a716d87a710a194af52b8751973fc6acf79bdc7cff573a13deab1619956e4d2d093fab79671120d88dd66497d67b9204a392c697fa81ef7ec9bb1fff3bbc764e6df886b4da676788b9323d9a610725c8553e28f653dc095293172dfaae0800b5e00161bf572d45c79e0dff10d585abc65787e08bc7ece9801a1d7648435321d8cd2d9e8c9afb73803f70f9f8f38f2b02664046aaef869e9ebb615bcc2101f7b6ad7e2b872e9abdb883fb8e8e128deaa5503db9f675217438203342dbf23f33fa1896fb16a90be2f88359b88a2c36bd1be7d29393edf520b8b82f6669a989eda4090b654f7001dbe36ac980794455f3084bae5d92348545fee23760732f85e210233559bd763b0cdfeb5e2be9ac95af3c7e482b5a581e6c501a0e990962ca88f624ac9ace8d4ffc6c1f816ab1e4e9ccc7e57ce9f65a083bf776abb0cbf31aabe92d20407d4aae3a7c8523f2216f0aae2ce1393bacf3e9f2cfa6144cb4c1de7580b6b1a11c27fbf7edf6dde4d15adac18b5bfd2fdab29e496a52369d6d891e46ebe17228110c6ad5ad4dd5c6dd1029f49caee41c2137b305e2d5f9d703a46e0238ec3086633f785c730baa08e449748add3e2ac1d4f89efe2406fae475c3106b9e99ea2c12d473c154e3f971f978fbdd107492c9c85ef1f4f3776a3e8aaf221c3c76e1abc7cd629f1d2f69c6db54c9cf694d1677b80910848e16dbebca11e55558fc8f429c86127f3d41a7fff6ee23b6aa58f20a80662ffb3b06550409e7a520adc97ffdb861a6c34914fb38e9e7838d7fddda3fc6150511588c18170c67cf98c10a3f956d6422923b96d30bae5c9eff491b9f565b4682dfd06393849a932a9be6b85c49882183b7cb91fbb4e8a58b6b32fb683122a50a8cc5514a7a462275d3af8915935004b84848dec7f92c85336b8d2c5647df09a2c9679ae0c2228ce4d1712456c174ff55f758684917289979243f85f4ccbfbb04044bc670a62c8edc0ca6b38c532e87d5df4d652c872d3c6e6
+ciphertextII
+bytes
+false
+0x8d0fd66ad722e544b80af1665d70851dc4abf06adf4a3be7c9bb1530994e9db541bf5826b2c5cbfae70097c254192d6cbc92ec5bdb7b1e15766b1d2138701ec2a2bee7839d63ccb19fa4d46fea66c264ac7753001d3583952b0135b883a1232e38662de1fe088e1c7c00c162
+Topics
+0
+0x3703497aa5a04538e087fdf04a8711f50aa786fc6bc4bf911fc5ef5459ac34b2
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000002
+2
+
+Hex
+0x2d77c3ade209275f3c9854d976b3309b34bb7104fcbd942fd43b62f64bf69d1a
+Data
+0x000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000004a00000000000000000000000000000000000000000000000000000000000000440dd617769313b9c4d1e98d7f6ec22b86177e2e602bbbeb0b9174d0a6d81e577f65213db97ec2509dbbdafed557f07baa1a271029c9f24d33658f5e9cb54b378d9c86efde50975c903c9177ffe79cb9ab68f7db8afd29b4a2d09fc29e8c08de7c9c01e2897cc913196f5b1f0c5c717797816b38b7aa91a5d5b9d006e1bc5c3f4f5f49964537ccb32311c58ef661291ceaba93feff29b8b4dad49d8432ab12615fd99d08cbf5ad981a742d82daae46b4de7d257303efbe0e911d059a93096a4a9ae53fa8ad331b12dfcc5ddaf196f6c2eb34d55b0b4689e33003659a5c1041347c0f8c41f80f9dc009a5be1364a6b04d5d10860a1adf4f9ba9cfb5abf1e24d9540803f6998590f1b1d89beef9fdf5ad417c344be633478cb6bea98442871b5d713c434edeb34054d0e793e2d6f8aa5497bd055535e2c75d950e8f1f1021d57850db2a3b08eab3c84824c6cf1f644867847b8f41f029bde62ead83e09067326c9c46c03bb3a1f362802f4065deb19eb3ca5fe33a716d87a710a194af52b8751973fc6acf79bdc7cff573a13deab1619956e4d2d093fab79671120d88dd66497d67b9204a392c697fa81ef7ec9bb1fff3bbc764e6df886b4da676788b9323d9a610725c8553e28f653dc095293172dfaae0800b5e00161bf572d45c79e0dff10d585abc65787e08bc7ece9801a1d7648435321d8cd2d9e8c9afb73803f70f9f8f38f2b02664046aaef869e9ebb615bcc2101f7b6ad7e2b872e9abdb883fb8e8e128deaa5503db9f675217438203342dbf23f33fa1896fb16a90be2f88359b88a2c36bd1be7d29393edf520b8b82f6669a989eda4090b654f7001dbe36ac980794455f3084bae5d92348545fee23760732f85e210233559bd763b0cdfeb5e2be9ac95af3c7e482b5a581e6c501a0e990962ca88f624ac9ace8d4ffc6c1f816ab1e4e9ccc7e57ce9f65a083bf776abb0cbf31aabe92d20407d4aae3a7c8523f2216f0aae2ce1393bacf3e9f2cfa6144cb4c1de7580b6b1a11c27fbf7edf6dde4d15adac18b5bfd2fdab29e496a52369d6d891e46ebe17228110c6ad5ad4dd5c6dd1029f49caee41c2137b305e2d5f9d703a46e0238ec3086633f785c730baa08e449748add3e2ac1d4f89efe2406fae475c3106b9e99ea2c12d473c154e3f971f978fbdd107492c9c85ef1f4f3776a3e8aaf221c3c76e1abc7cd629f1d2f69c6db54c9cf694d1677b80910848e16dbebca11e55558fc8f429c86127f3d41a7fff6ee23b6aa58f20a80662ffb3b06550409e7a520adc97ffdb861a6c34914fb38e9e7838d7fddda3fc6150511588c18170c67cf98c10a3f956d6422923b96d30bae5c9eff491b9f565b4682dfd06393849a932a9be6b85c49882183b7cb91fbb4e8a58b6b32fb683122a50a8cc5514a7a462275d3af8915935004b84848dec7f92c85336b8d2c5647df09a2c9679ae0c2228ce4d1712456c174ff55f758684917289979243f85f4ccbfbb04044bc670a62c8edc0ca6b38c532e87d5df4d652c872d3c6e6000000000000000000000000000000000000000000000000000000000000006c8d0fd66ad722e544b80af1665d70851dc4abf06adf4a3be7c9bb1530994e9db541bf5826b2c5cbfae70097c254192d6cbc92ec5bdb7b1e15766b1d2138701ec2a2bee7839d63ccb19fa4d46fea66c264ac7753001d3583952b0135b883a1232e38662de1fe088e1c7c00c1620000000000000000000000000000000000000000
+Address
+RelayedPrivateSwaps
+4
+Decode input data
+Method id
+3703497a
+Call
+EncryptedNote(uint256 indexed vaultId, uint256 indexed commitment, bytes ciphertextI, bytes ciphertextII)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+2
+commitment
+uint256
+true
+4387303719428891963943436016894744301051396507885891322711832029443655689863
+ciphertextI
+bytes
+false
+0x1a29b2b378c2b3c9775cef004f0b4f6e5aafb3ddd62f6dfb25a0a672714fd9256cc78eaff70eb618a60bcf2bbb9b3209884b981d910d556dac3ef1bead97f3694635edbe37861e79dea6a348fcf1732b2f9dda413cc8397f453990e79dd183c3d86ec2fe4b74234694f51f3776d99e5a293af76fa742e98bf43bd6247bc2607892468f2f7c8a051c91917131c59e8be9a3bf58bc7063e22a744c773abcf78e03f8395a3612c12e22da370807516be1e25b0f966479af19b21521e82d3fffa9ec16e024afa35fa10d9fc1e57b396cc0682f2e0ac376f72eebc945ab83e604a96cb72fb8970e4cd063b409705bd56f5e366d5490a7854b71f80a37e7c9103a404e119a6585ae0e60fa39b67c25c2ff5a8c834cb30efef622920a5483a454abbc0c26410ac9359ed057228bb1dcbb0e3a37a7ae412f0d13089c0a0f6620c2c3356cf4552ced3528cdb8413f03372d339c776c42a0b638007780dc2ac2f4f1a25b54452295bf7df0793560637772e26ad7b0d7e5dcfdcb8a3280df0ebff58831344599c07e7cbe6ea80217d65dec10c60b9ffdf7d0c8ab0a9dd6cbdad72fc3423b8b3a340ffb74b24a1d43cc73f3b50adeaafa803e96084766c414ff9f4e42ba38d6da2f5b70b79b3ce9a024b6a7ef463a0ff704ede8405fa1bdae6ba5dfc7de556a294d2c7e7e5e6f2d4089d0614e6d29759a9ce369d3e15ebb1bf84a8ef259206c682c490e35485e2e2a545efea9243cbec3be9370a7ba59174a82b0013ec7ad16815fb7c15fbcc19d9b3c70882c876ab7acbad544795005118b30c7afa3f11caeb4158a7ce9e3bb6912d67d3c1701708184a88a6ec78126820d38850695c1d694188214f6e5aa81495cfe5961fcdb4f272d8063ac6b1d023991859406c8c459dd47754649d60438647d3f423c0d6e57309adb4f46b5048911fe5ff1e6935b0ca6b98dcb936f01d0e0aaadca6f3364ad641640de0289c73716b9f921f965eddd6250685dc1a45df3555541dd99309a3bc129facfca7bcfddd68f2014a3cba8edeb420512709d85c2bbf7718538dbada9d7326f221baf91e558c58931beba9bcc1b20a8aee51a519e4a8e5bac1d298d2c3909f9ec7b06bf5eeb90c4b9d08a8dcb65d258c06f11d04daf79b20bd4a276314677929460051dd1f1331b57d18742e536afc23409148c1c2b7344b1a754de60df803941121145e4663aebcb5734284cd9435ff6c24e7350522d56a56528839be60ba5a3efae4f471cafe91a7deb078bafead802cb290aefd722e9bfc6f9622f6e8db0758055d75f34317f688f33786c0bcc11cc9cd9404ecac3d7355f8d295eca920cf0dd965acddf0ae2d6ec885059fbd13ea10987ba439356d1a0905fe0308a06f9145db850a97c6a47878259f4e7676119bc4c7015add6163c21b18c16a0c9e92cf51ab6f4f88247e27f9789ba73dd4dc2edeb35138d49430e35873d1bb32a8eb2af46bbc0b890859d6920f74bfa03898447ce2eee3c54777e82cbee69bc003efcd4b2ee6f0054228c9a560d7bf201
+ciphertextII
+bytes
+false
+0x9d9a66c47b963dd473ec15cbe02dc5853a396f3427a645e32fec47ffe0e4244e69c0a28a2e8ee1d708836a30f7135478a937b2d7b036d54beb61db9df4309e3dbcb50c2ee2922a5ac8f1dd48486b923eb1e74e6ec92ea12f312afa72e42aa2947e85b34c1c69ef78dd6e5658
+Topics
+0
+0x3703497aa5a04538e087fdf04a8711f50aa786fc6bc4bf911fc5ef5459ac34b2
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000002
+2
+
+Hex
+0x09b3203b690f9ca982bc15d5343c54165d22bb6f2bb9a805d8df4ee8f6bf6687
+Data
+0x000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000004a000000000000000000000000000000000000000000000000000000000000004401a29b2b378c2b3c9775cef004f0b4f6e5aafb3ddd62f6dfb25a0a672714fd9256cc78eaff70eb618a60bcf2bbb9b3209884b981d910d556dac3ef1bead97f3694635edbe37861e79dea6a348fcf1732b2f9dda413cc8397f453990e79dd183c3d86ec2fe4b74234694f51f3776d99e5a293af76fa742e98bf43bd6247bc2607892468f2f7c8a051c91917131c59e8be9a3bf58bc7063e22a744c773abcf78e03f8395a3612c12e22da370807516be1e25b0f966479af19b21521e82d3fffa9ec16e024afa35fa10d9fc1e57b396cc0682f2e0ac376f72eebc945ab83e604a96cb72fb8970e4cd063b409705bd56f5e366d5490a7854b71f80a37e7c9103a404e119a6585ae0e60fa39b67c25c2ff5a8c834cb30efef622920a5483a454abbc0c26410ac9359ed057228bb1dcbb0e3a37a7ae412f0d13089c0a0f6620c2c3356cf4552ced3528cdb8413f03372d339c776c42a0b638007780dc2ac2f4f1a25b54452295bf7df0793560637772e26ad7b0d7e5dcfdcb8a3280df0ebff58831344599c07e7cbe6ea80217d65dec10c60b9ffdf7d0c8ab0a9dd6cbdad72fc3423b8b3a340ffb74b24a1d43cc73f3b50adeaafa803e96084766c414ff9f4e42ba38d6da2f5b70b79b3ce9a024b6a7ef463a0ff704ede8405fa1bdae6ba5dfc7de556a294d2c7e7e5e6f2d4089d0614e6d29759a9ce369d3e15ebb1bf84a8ef259206c682c490e35485e2e2a545efea9243cbec3be9370a7ba59174a82b0013ec7ad16815fb7c15fbcc19d9b3c70882c876ab7acbad544795005118b30c7afa3f11caeb4158a7ce9e3bb6912d67d3c1701708184a88a6ec78126820d38850695c1d694188214f6e5aa81495cfe5961fcdb4f272d8063ac6b1d023991859406c8c459dd47754649d60438647d3f423c0d6e57309adb4f46b5048911fe5ff1e6935b0ca6b98dcb936f01d0e0aaadca6f3364ad641640de0289c73716b9f921f965eddd6250685dc1a45df3555541dd99309a3bc129facfca7bcfddd68f2014a3cba8edeb420512709d85c2bbf7718538dbada9d7326f221baf91e558c58931beba9bcc1b20a8aee51a519e4a8e5bac1d298d2c3909f9ec7b06bf5eeb90c4b9d08a8dcb65d258c06f11d04daf79b20bd4a276314677929460051dd1f1331b57d18742e536afc23409148c1c2b7344b1a754de60df803941121145e4663aebcb5734284cd9435ff6c24e7350522d56a56528839be60ba5a3efae4f471cafe91a7deb078bafead802cb290aefd722e9bfc6f9622f6e8db0758055d75f34317f688f33786c0bcc11cc9cd9404ecac3d7355f8d295eca920cf0dd965acddf0ae2d6ec885059fbd13ea10987ba439356d1a0905fe0308a06f9145db850a97c6a47878259f4e7676119bc4c7015add6163c21b18c16a0c9e92cf51ab6f4f88247e27f9789ba73dd4dc2edeb35138d49430e35873d1bb32a8eb2af46bbc0b890859d6920f74bfa03898447ce2eee3c54777e82cbee69bc003efcd4b2ee6f0054228c9a560d7bf201000000000000000000000000000000000000000000000000000000000000006c9d9a66c47b963dd473ec15cbe02dc5853a396f3427a645e32fec47ffe0e4244e69c0a28a2e8ee1d708836a30f7135478a937b2d7b036d54beb61db9df4309e3dbcb50c2ee2922a5ac8f1dd48486b923eb1e74e6ec92ea12f312afa72e42aa2947e85b34c1c69ef78dd6e56580000000000000000000000000000000000000000
+Address
+RelayedPrivateSwaps
+5
+Decode input data
+Method id
+3703497a
+Call
+EncryptedNote(uint256 indexed vaultId, uint256 indexed commitment, bytes ciphertextI, bytes ciphertextII)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+2
+commitment
+uint256
+true
+316215829989881882039878044725995823796812787188736447601244373542424541890
+ciphertextI
+bytes
+false
+0x26fbab5e4c1f03687b7eeb7bd27848b687ec40edfb690f6413ed0757c302e0476da8a57b10f098cfe215cdd1628cad700294d19c44e5911bcf9d546b20a1528a4263149c4cb2c0522299e7ff51220e1968181581647bb191e461ddc398654bfa1d114261a0eaef32f7946ab69a979f4fac9f02194f64fb10e39b41e18fb0d88787a985ef929a7c9b48e4d14786c2c7056c920cce6a5a6bc71e6be61978e0753e6964baba59cfc3ad20481bca35dcf30ac514158cc95f2475c5b46717b44ed927cb18b420e29e8d444a60a590a8d3b3ad14faab879e5aeaf487d273003171439d56f9d1d7a10888baa1dee1b782ecf4c3d910f407b8cf1e6fec7472b3335ae62e8cf846eb5ecd5cb607e68063b5bd61bc23bdbc86814d9bbe403208106bcf407378e3e2c184e5cb99fb783a2bdc0e6184d07a18830410ce5bbbcf10feac8f544eac1844e8e5763893e644d3b473c5edc0d8b2aed7f786aaad50740c9b0cb6a17470fbb590f523c0e6e3fb293d4f79097adccdc520727eb4f46a1b7a3e95ccd19f646c85b467ec4f63787e418425e42f89e820ade275631860622bd30b4fd492aff4db1af51ba5ccaa9f7ad3bbfb3acf281edbd6745e42292c5d787ce9f2198b0f28b750f962cc0f26aef8c5b8236bd11f4b8c97ece5a9312575f6764d827a7ad4235369232dfc79e3d8af159d1576347c5ba589271573a0145d656bac27f5aecbcdd0697cdd196a415e542a2ba3872f0c2225fbb2228449e71dafce472a90f9b54bd90f74c2a8e5e133db5b01a088a8e35afa32cc6284e37628e735639fb1e93ed537df20c0d8bc669e05d2ef4d8cca7d3d5dad3753e953888d6e1f35b0ac06ade39a0d0065e431dc9e0a68413c666c7a5e60dd8426300120c60f02a8cf90c4372613999a0553f2578b028d6ed7d7308db58ec6dd34bc34813bae54dfa943cb46b39f6b3139e073e8dfa33343a9950ac01408a998e79c027f4e6b6b602ec490cbcfb64c9b772e4ab443ed2ff138b94ed90b88b3dce8c205ea3de9482979aa7e45620c74223c40bdf44d4d527b80c05e3051d7dec46b7807d67406f66943448d86e19d797508fec728f3c857cba347aa5e2ef81912e5364e70b85d8bec28978f9fc590338b02e38da3a8b8ec88468f3af26bc8b04e6e2fec100debf28f0c9082ceecd1de863cf439eba83d50606793359663040692f8dded2e4878fe229aaf57495b8f824bb56fe470f15a47b1822c45f6506a81a70b13c7d7dd4f76597ed5571fb8ac4cab8b36364862d118dc2ecf09a216b3c503b9e61998ba1c009df85afaab6f02d91cbad4ad1d669a81f79337b4b606df27505f208277f2015d4cdcd4d7a6ba9f7cb59ec1a9ece7373df4dbfbdde58c4b583559837f9261c755b778b4ca23d2092689eb361c285d083f9e1055dc22e0f7e6d99be5914aa59a76f0cba4862cdb4d3af2709b41cf98f3789ff1d8b65156745be144f54f2156812fc68e940c31908655ce4d014e705f5551ef1350b5dfcda7de7d706cbbb0bee48ac9f10aa697
+ciphertextII
+bytes
+false
+0x7ff910e428051c4c8d7ef303706a2b818ecfd8d86ed226bc75f6f17d05d33c65cefde233e7ddd6f5286bdd5b68a972e54739214974114c7283737fd5f424f29388fecb46534afba66a4ed6bc7c9cbaeb956a901c29955b4c892eca78a1fb798b6f7f8bf81a9597953d7f9be3
+Topics
+0
+0x3703497aa5a04538e087fdf04a8711f50aa786fc6bc4bf911fc5ef5459ac34b2
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000002
+2
+
+Hex
+0x00b2f8c903f359a27bd9d00a324bcbaebeb35d03276b5ce8ccff02b8dfdbfac2
+Data
+0x000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000004a0000000000000000000000000000000000000000000000000000000000000044026fbab5e4c1f03687b7eeb7bd27848b687ec40edfb690f6413ed0757c302e0476da8a57b10f098cfe215cdd1628cad700294d19c44e5911bcf9d546b20a1528a4263149c4cb2c0522299e7ff51220e1968181581647bb191e461ddc398654bfa1d114261a0eaef32f7946ab69a979f4fac9f02194f64fb10e39b41e18fb0d88787a985ef929a7c9b48e4d14786c2c7056c920cce6a5a6bc71e6be61978e0753e6964baba59cfc3ad20481bca35dcf30ac514158cc95f2475c5b46717b44ed927cb18b420e29e8d444a60a590a8d3b3ad14faab879e5aeaf487d273003171439d56f9d1d7a10888baa1dee1b782ecf4c3d910f407b8cf1e6fec7472b3335ae62e8cf846eb5ecd5cb607e68063b5bd61bc23bdbc86814d9bbe403208106bcf407378e3e2c184e5cb99fb783a2bdc0e6184d07a18830410ce5bbbcf10feac8f544eac1844e8e5763893e644d3b473c5edc0d8b2aed7f786aaad50740c9b0cb6a17470fbb590f523c0e6e3fb293d4f79097adccdc520727eb4f46a1b7a3e95ccd19f646c85b467ec4f63787e418425e42f89e820ade275631860622bd30b4fd492aff4db1af51ba5ccaa9f7ad3bbfb3acf281edbd6745e42292c5d787ce9f2198b0f28b750f962cc0f26aef8c5b8236bd11f4b8c97ece5a9312575f6764d827a7ad4235369232dfc79e3d8af159d1576347c5ba589271573a0145d656bac27f5aecbcdd0697cdd196a415e542a2ba3872f0c2225fbb2228449e71dafce472a90f9b54bd90f74c2a8e5e133db5b01a088a8e35afa32cc6284e37628e735639fb1e93ed537df20c0d8bc669e05d2ef4d8cca7d3d5dad3753e953888d6e1f35b0ac06ade39a0d0065e431dc9e0a68413c666c7a5e60dd8426300120c60f02a8cf90c4372613999a0553f2578b028d6ed7d7308db58ec6dd34bc34813bae54dfa943cb46b39f6b3139e073e8dfa33343a9950ac01408a998e79c027f4e6b6b602ec490cbcfb64c9b772e4ab443ed2ff138b94ed90b88b3dce8c205ea3de9482979aa7e45620c74223c40bdf44d4d527b80c05e3051d7dec46b7807d67406f66943448d86e19d797508fec728f3c857cba347aa5e2ef81912e5364e70b85d8bec28978f9fc590338b02e38da3a8b8ec88468f3af26bc8b04e6e2fec100debf28f0c9082ceecd1de863cf439eba83d50606793359663040692f8dded2e4878fe229aaf57495b8f824bb56fe470f15a47b1822c45f6506a81a70b13c7d7dd4f76597ed5571fb8ac4cab8b36364862d118dc2ecf09a216b3c503b9e61998ba1c009df85afaab6f02d91cbad4ad1d669a81f79337b4b606df27505f208277f2015d4cdcd4d7a6ba9f7cb59ec1a9ece7373df4dbfbdde58c4b583559837f9261c755b778b4ca23d2092689eb361c285d083f9e1055dc22e0f7e6d99be5914aa59a76f0cba4862cdb4d3af2709b41cf98f3789ff1d8b65156745be144f54f2156812fc68e940c31908655ce4d014e705f5551ef1350b5dfcda7de7d706cbbb0bee48ac9f10aa697000000000000000000000000000000000000000000000000000000000000006c7ff910e428051c4c8d7ef303706a2b818ecfd8d86ed226bc75f6f17d05d33c65cefde233e7ddd6f5286bdd5b68a972e54739214974114c7283737fd5f424f29388fecb46534afba66a4ed6bc7c9cbaeb956a901c29955b4c892eca78a1fb798b6f7f8bf81a9597953d7f9be30000000000000000000000000000000000000000
+Address
+RelayedPrivateSwaps
+6
+Decode input data
+Method id
+cec03135
+Call
+Offered(uint256 indexed commitB, uint256 commitA, uint256 deadline, bytes termsCapsule, bytes termsNote, bytes keysCapsule, bytes keysNote)
+Name
+Type
+Indexed?
+Data
+commitB
+uint256
+true
+20768203074144314143550928709369306745153907618282593976062443864956606512756
+commitA
+uint256
+false
+4387303719428891963943436016894744301051396507885891322711832029443655689863
+deadline
+uint256
+false
+1798032480
+termsCapsule
+bytes
+false
+0xd932181392c7e169aebba9ac65a3af9f32e438faa104999a990d1d4feb329555d80b867fd7b08ab52575a0643688be9851d48584747334a8112af967952bc01ddb9f44407aeb890d2f9b17d773c31f3f7f2201883dceb2de4c969f4349fd00d4d601f041a1022f2a46c9965bb16edf3246299931d5b4335f130e2d504a384ce72da637e763cfc9768ac0d8adcd4f569107829df738808258516c407e591a66abb2b942c6d832d1101bc27d876b3588a0940d39647633facab990fa8d8347b227661361360821b2fc561c73dd4a84855cff83ae04a1a9e30277945c5a3fd351813dd0119a368f3b91db1eda7cdc399f3d3fb7afe6841f222abb7dab532a655840bc79d31f041df17eac0e4b6081f8f13485ab93cf9ae14ea384d52a17a67508a33ad8ce3f4d1b0ade338726b537ead00f95eb5e1b05a05fd653fbce0faa2258a1d5a87fc368d5792bb059ef3612b2c00f6ce9cfadcc7ddc35dc8e620e3fae6e10f09f35ebeb584fa2a24f9a9bbc4297bb72ba2c7fca99e90c32d654557e56e2b3da9001f654cef3ec3308d644d0d4b7e17a2088cc099f64275271e0839043d47d7ac1e581bbb820779c50b59d2b0e2d917cfa9fbec9a6f0843fb6e314f5546e6ec65a19f94f6c795762be6e60479d6792b2c4da3ed36a1abb98889323b32b5034b49bdd6848d7aec513cd018aa87dcc9893eb97de0262417d5d27285888c5f1d6635adfd2cb9141524b965228f254cb982bc4ac1a8e6c7c7ea4f9f2b60ec01efb8115c29b7a79e7fb633417407ed94ab5fb66a55e22a0922e3333718e35a9f19cfec38602c8240d2e6622d83245c11f9305372f8ee240a130e2b9886b63f0bb9fe89601ed701493f172af7e3d448f668b5e05991231148e918df98a6a65f8faf88b5dfc27e0869672f703ca74a41ef584b8fba06a4670cc2c0ebbfa2910b28a6ccd86788b0efb00cd7b7c178980777598cd5c18db9d0484d98157f327798cc48cd72ccd9655ba1931a3c93797236c499d402afa8af1ccf95ce90a8908d4501e4a9455912f860578e39d04dbaf02a0aeda12fe8ed5d780216638e3f6a14ba88a41b2ed3e1a7e45168bbbf85ee7158abda3dff78e7403b3211b904474cf86839958b8c0d590a2daa789b0c80dc3fff2713a918a5fd247b5bc5b9585675429327a7d1939244aead0e548fbda1b18cd67976b921e2ecb20a0d2f6f4ad500aa636c5f12d3a62107984de1e9c290f6096b91b10b7c879452c4d32232f149d72efc91f668b5b2cd1b7075cd55e311f295485023f7a256ad573fbc3bda9098c31d7ad040ac3d8fa1f4a59aeff66b9a50a8270a4b37ba633bd12d1503ff9326f7f2511b4072cb87de5053b823a9aa6c2922c57a2db164439c920d164c7a192b49279680657f0ece3ff3882b66115281d7379f6dc96ab6691a66755da80527900307e688ace5224107a9c38535396072d365b5ce94099355b62f791ecb7439bc00ccdf991028f37ba8d9c085128122ad6ed293cb89087b802656cb1f68fb53e7674fd01d0c6
+termsNote
+bytes
+false
+0xf1405448530398d6c7ba54bb8d516295f2ee3928cf2c0ac84eace30996f09b523dee8c07fd63884a2d0c9113ddc96bbaaf66914c23c2199f9914d0c22073aca672f83e38db4180cf8fecf2a6797225deea08e82e5cf30167d54deb9e1791442744068859859360128b55424c
+keysCapsule
+bytes
+false
+0x405b34f7ceec71c9942bcc1baf294d96df8a6e6ba0b2846851cc263502b78a9d4767d500d5fcabea2851331b867723703012a0e1da92e2342c19c8712ae8d171be4cb3452357e253cbe7683c63a7167ad5d588dcf302ec63ccf9400cb6f692844bd68cf4c4ba90864851f234a23cbd444522e30e6ab6b7d00a3c84c7e079c043490eedd480369b2b33eaef0d3915b207e51efc545f02b7f386197ba019a7b69bf892f20d79cb7eec363ada4ba041169acb3fb1ecc232bdcd9f53d3f6a6ddd99c0827f823aceb4061e8bd1e5b7249c92d344462add5a04aaddda0575a7f90636d931238f656ae692359bc92b46fa0f6b1cda0b66695f08ace01ca7505364fafe07ce639e268d745ac40417f2c4741e3e5974378b7d0bd57d7c1545e7d51d9bd2da417c788073b539f70073f731452383f12522f9022f19ea31b0762d72c5d0427e2da974b1d16c6629ff75f32bdfdd1a0ae1276655e9cc2d88a3a5cc296733c9868d21a8ed66e23a41515955603d5d38fc7c5e0ea42050aa353f2e5a48c11caf9bbd6f0c0755143df74a878a55fa5e86c8f2d4b849cf075dbf8773e522e3b91194d949af33dc7432ad1e1784b541de46e3c8c2ea1985b34a7da76757e2c4d8ae49a3830eaa1c60fc80186450bb9836b0d737fb7b37e3189b40b8ca84c364a1dd524f34748c0a2c46046449735225054932f805ccaee87819ce2c5040295b9077b17b9e1dbc3a1ea40610962293446a7066120cc83ed9dbda8edef40f6c083d1589d1aba7f86e23571242087f89e5370198761465a33e2e6ecbf6e6d46ade20893745271a0bdee0cf66e26114ecc1bb7de23f8cf27052907a71724cdaf246308ec10650c76e6bda1133d802c89ede5bdf134929d1f9507cb039f24934d2c9e4bd77f9f01fcae43ee824cbac1288330c6179515f04d77a25613eac5a3b9b1641e3686a839aa623a277428ee9a3d884c50204b57d19c73d39fb127a3564aba36224992e139fa4b8e9b0e96158a55671970f6b252f4ea9471efb45f924e7ee38c127411e3f8fd8afcee5cf1979ddfaad028ee3ad332b95e1b85e110b90f5bc8695609a79b71df829405203164962e65b85b678fb19a766169693bc1a3f088c6174accb614d470a8e85dd0eb82d3793229ec39f514f8ef1a8888dd5655f7f39a0a6f86ff1068c95e6db3167ba627aecef85089b0154b81f299fc23a4039d5919cbe90c5eec5ac6bd8c09a6ef0c77e5b9ac62bccd873a563c0e70f4cd68abd790a7447e11f61d4728b7b2c4dd1f3450d30cc50c62f56f96096c475693fe9cb84c7889955235faf6347b4348385f17f792097f30e662c0b831a7090916122142a6fcaff67d6ac36befb8c5f7fb0dea3ec2e9fa1952aa4699eddc83c62a0b273d2e3841a80832fbd773f0352ff6975a9e3f89028722d46be4c38ca4562aa19dc4ac39d2db8863e6996ed9dcd913b8175ab5440727d5b05f6018cbf17f49272e4c7aefd198d21492c669a242a6ee37290c72d5c04cb2ff273ecf721bfd5c92635131841049
+keysNote
+bytes
+false
+0x08690ccc818c96fce4ceb516f2f9b372e8aeb761420cb25fe057aae4b9896ecef8a3266039cc2e95ae6ff58371679a74984e3cb6a0d9386d34f9144d1dec6993922461a007c053cebbe3ab1fd92ce00666c76b8051c9e5b2edbadc62f8d30a2b425c57e72d3dbfd8c66a0acc
+Topics
+0
+0xcec03135fcc2923901952dc69ffcc8817b634192b421d73b54b07dd987a19f17
+1
+
+Hex
+0x2dea62e9d03bf7a591fbcf2bc30553d72650af2ed4c5ef7fc5807b3cd7fe7e74
+Data
+0x09b3203b690f9ca982bc15d5343c54165d22bb6f2bb9a805d8df4ee8f6bf6687000000000000000000000000000000000000000000000000000000006b2bcc6000000000000000000000000000000000000000000000000000000000000000c0000000000000000000000000000000000000000000000000000000000000052000000000000000000000000000000000000000000000000000000000000005c00000000000000000000000000000000000000000000000000000000000000a200000000000000000000000000000000000000000000000000000000000000440d932181392c7e169aebba9ac65a3af9f32e438faa104999a990d1d4feb329555d80b867fd7b08ab52575a0643688be9851d48584747334a8112af967952bc01ddb9f44407aeb890d2f9b17d773c31f3f7f2201883dceb2de4c969f4349fd00d4d601f041a1022f2a46c9965bb16edf3246299931d5b4335f130e2d504a384ce72da637e763cfc9768ac0d8adcd4f569107829df738808258516c407e591a66abb2b942c6d832d1101bc27d876b3588a0940d39647633facab990fa8d8347b227661361360821b2fc561c73dd4a84855cff83ae04a1a9e30277945c5a3fd351813dd0119a368f3b91db1eda7cdc399f3d3fb7afe6841f222abb7dab532a655840bc79d31f041df17eac0e4b6081f8f13485ab93cf9ae14ea384d52a17a67508a33ad8ce3f4d1b0ade338726b537ead00f95eb5e1b05a05fd653fbce0faa2258a1d5a87fc368d5792bb059ef3612b2c00f6ce9cfadcc7ddc35dc8e620e3fae6e10f09f35ebeb584fa2a24f9a9bbc4297bb72ba2c7fca99e90c32d654557e56e2b3da9001f654cef3ec3308d644d0d4b7e17a2088cc099f64275271e0839043d47d7ac1e581bbb820779c50b59d2b0e2d917cfa9fbec9a6f0843fb6e314f5546e6ec65a19f94f6c795762be6e60479d6792b2c4da3ed36a1abb98889323b32b5034b49bdd6848d7aec513cd018aa87dcc9893eb97de0262417d5d27285888c5f1d6635adfd2cb9141524b965228f254cb982bc4ac1a8e6c7c7ea4f9f2b60ec01efb8115c29b7a79e7fb633417407ed94ab5fb66a55e22a0922e3333718e35a9f19cfec38602c8240d2e6622d83245c11f9305372f8ee240a130e2b9886b63f0bb9fe89601ed701493f172af7e3d448f668b5e05991231148e918df98a6a65f8faf88b5dfc27e0869672f703ca74a41ef584b8fba06a4670cc2c0ebbfa2910b28a6ccd86788b0efb00cd7b7c178980777598cd5c18db9d0484d98157f327798cc48cd72ccd9655ba1931a3c93797236c499d402afa8af1ccf95ce90a8908d4501e4a9455912f860578e39d04dbaf02a0aeda12fe8ed5d780216638e3f6a14ba88a41b2ed3e1a7e45168bbbf85ee7158abda3dff78e7403b3211b904474cf86839958b8c0d590a2daa789b0c80dc3fff2713a918a5fd247b5bc5b9585675429327a7d1939244aead0e548fbda1b18cd67976b921e2ecb20a0d2f6f4ad500aa636c5f12d3a62107984de1e9c290f6096b91b10b7c879452c4d32232f149d72efc91f668b5b2cd1b7075cd55e311f295485023f7a256ad573fbc3bda9098c31d7ad040ac3d8fa1f4a59aeff66b9a50a8270a4b37ba633bd12d1503ff9326f7f2511b4072cb87de5053b823a9aa6c2922c57a2db164439c920d164c7a192b49279680657f0ece3ff3882b66115281d7379f6dc96ab6691a66755da80527900307e688ace5224107a9c38535396072d365b5ce94099355b62f791ecb7439bc00ccdf991028f37ba8d9c085128122ad6ed293cb89087b802656cb1f68fb53e7674fd01d0c6000000000000000000000000000000000000000000000000000000000000006cf1405448530398d6c7ba54bb8d516295f2ee3928cf2c0ac84eace30996f09b523dee8c07fd63884a2d0c9113ddc96bbaaf66914c23c2199f9914d0c22073aca672f83e38db4180cf8fecf2a6797225deea08e82e5cf30167d54deb9e1791442744068859859360128b55424c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000440405b34f7ceec71c9942bcc1baf294d96df8a6e6ba0b2846851cc263502b78a9d4767d500d5fcabea2851331b867723703012a0e1da92e2342c19c8712ae8d171be4cb3452357e253cbe7683c63a7167ad5d588dcf302ec63ccf9400cb6f692844bd68cf4c4ba90864851f234a23cbd444522e30e6ab6b7d00a3c84c7e079c043490eedd480369b2b33eaef0d3915b207e51efc545f02b7f386197ba019a7b69bf892f20d79cb7eec363ada4ba041169acb3fb1ecc232bdcd9f53d3f6a6ddd99c0827f823aceb4061e8bd1e5b7249c92d344462add5a04aaddda0575a7f90636d931238f656ae692359bc92b46fa0f6b1cda0b66695f08ace01ca7505364fafe07ce639e268d745ac40417f2c4741e3e5974378b7d0bd57d7c1545e7d51d9bd2da417c788073b539f70073f731452383f12522f9022f19ea31b0762d72c5d0427e2da974b1d16c6629ff75f32bdfdd1a0ae1276655e9cc2d88a3a5cc296733c9868d21a8ed66e23a41515955603d5d38fc7c5e0ea42050aa353f2e5a48c11caf9bbd6f0c0755143df74a878a55fa5e86c8f2d4b849cf075dbf8773e522e3b91194d949af33dc7432ad1e1784b541de46e3c8c2ea1985b34a7da76757e2c4d8ae49a3830eaa1c60fc80186450bb9836b0d737fb7b37e3189b40b8ca84c364a1dd524f34748c0a2c46046449735225054932f805ccaee87819ce2c5040295b9077b17b9e1dbc3a1ea40610962293446a7066120cc83ed9dbda8edef40f6c083d1589d1aba7f86e23571242087f89e5370198761465a33e2e6ecbf6e6d46ade20893745271a0bdee0cf66e26114ecc1bb7de23f8cf27052907a71724cdaf246308ec10650c76e6bda1133d802c89ede5bdf134929d1f9507cb039f24934d2c9e4bd77f9f01fcae43ee824cbac1288330c6179515f04d77a25613eac5a3b9b1641e3686a839aa623a277428ee9a3d884c50204b57d19c73d39fb127a3564aba36224992e139fa4b8e9b0e96158a55671970f6b252f4ea9471efb45f924e7ee38c127411e3f8fd8afcee5cf1979ddfaad028ee3ad332b95e1b85e110b90f5bc8695609a79b71df829405203164962e65b85b678fb19a766169693bc1a3f088c6174accb614d470a8e85dd0eb82d3793229ec39f514f8ef1a8888dd5655f7f39a0a6f86ff1068c95e6db3167ba627aecef85089b0154b81f299fc23a4039d5919cbe90c5eec5ac6bd8c09a6ef0c77e5b9ac62bccd873a563c0e70f4cd68abd790a7447e11f61d4728b7b2c4dd1f3450d30cc50c62f56f96096c475693fe9cb84c7889955235faf6347b4348385f17f792097f30e662c0b831a7090916122142a6fcaff67d6ac36befb8c5f7fb0dea3ec2e9fa1952aa4699eddc83c62a0b273d2e3841a80832fbd773f0352ff6975a9e3f89028722d46be4c38ca4562aa19dc4ac39d2db8863e6996ed9dcd913b8175ab5440727d5b05f6018cbf17f49272e4c7aefd198d21492c669a242a6ee37290c72d5c04cb2ff273ecf721bfd5c92635131841049000000000000000000000000000000000000000000000000000000000000006c08690ccc818c96fce4ceb516f2f9b372e8aeb761420cb25fe057aae4b9896ecef8a3266039cc2e95ae6ff58371679a74984e3cb6a0d9386d34f9144d1dec6993922461a007c053cebbe3ab1fd92ce00666c76b8051c9e5b2edbadc62f8d30a2b425c57e72d3dbfd8c66a0acc0000000000000000000000000000000000000000
+Address
+Erc20CoinVault
+7
+Decode input data
+Method id
+437885c0
+Call
+Nullifier(uint256 indexed vaultId, uint256 indexed treeNumber, uint256 indexed nullifier)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+1
+treeNumber
+uint256
+true
+0
+nullifier
+uint256
+true
+16984733343436064275882627074167223356379232326684567201850378559556666691141
+Topics
+0
+0x437885c05eacc89ce854c46fbeb8290d4c624ea6b561c7a784d86bb5369b2ea3
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000001
+2
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000000
+3
+
+Hex
+0x258d04b5da4331caf711b7f89c38031f1f27dd48859118f0fbbfbbdfca1a8e45
+Data
+0x
+Address
+Erc20CoinVault
+8
+Decode input data
+Method id
+28ec6d3c
+Call
+Commitment(uint256 indexed vaultId, uint256 indexed commitment)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+1
+commitment
+uint256
+true
+19107090613516830695988970025871110281963321436186682122990150629111508184811
+Topics
+0
+0x28ec6d3cf0e771d5a8b44b29744de77a87c1301f68127019d5049968253913b4
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000001
+2
+
+Hex
+0x2a3e3ae441052d4654536d2f455fd79b57f5ae0167583ba4c4c49aece33f2eeb
+Data
+0x
+Address
+Erc20CoinVault
+9
+Decode input data
+Method id
+28ec6d3c
+Call
+Commitment(uint256 indexed vaultId, uint256 indexed commitment)
+Name
+Type
+Indexed?
+Data
+vaultId
+uint256
+true
+1
+commitment
+uint256
+true
+17413168816325453480725791702025295934077321782361640182042689561025859602131
+Topics
+0
+0x28ec6d3cf0e771d5a8b44b29744de77a87c1301f68127019d5049968253913b4
+1
+
+Hex
+0x0000000000000000000000000000000000000000000000000000000000000001
+2
+
+Hex
+0x267f8118c3c532fe5b2da701577d6acf2f0f7a48af68784316be301e6178c6d3
+Data
+0x
+Made with
+Scan, inspect, and analyze EVM based blockchains with Blockscout, a blockchain explorer for Ethereum networks.
+
+Backend: v12.0.4
+
+Copyright © Blockscout Limited 2023-2026
+
+Rayls
+
+Discord
+X (ex-Twitter)
+LinkedIn
+YouTube
+Rayls Testnet transaction 0xb5beca1e644d4a5b9175d27dc94e05aa6c5c76024df3cdb23c15c7314046f37e | Blockscout
+
+Events 10 and 11:
+Written by hand from two screenshots of the explorer's Logs tab. The explorer shows the two byte strings shortened, so they are not copied here.
+Both events are EncryptedNote events from the contract the explorer labels Erc20CoinVault.
+
+  10  EncryptedNote(uint256 indexed vaultId, uint256 indexed commitment, bytes ciphertextI, bytes ciphertextII)
+      vaultId     1
+      commitment  19107090613516830695988970025871110281963321436186682122990150629111508184811
+      ciphertextI, ciphertextII: two encrypted byte strings, not readable
+      topic 0     0x3703497aa5a04538e087fdf04a8711f50aa786fc6bc4bf911fc5ef5459ac34b2
+      topic 1     0x0000000000000000000000000000000000000000000000000000000000000001
+      topic 2     0x2a3e3ae441052d4654536d2f455fd79b57f5ae0167583ba4c4c49aece33f2eeb  (equals the commitment above)
+
+  11  EncryptedNote(uint256 indexed vaultId, uint256 indexed commitment, bytes ciphertextI, bytes ciphertextII)
+      vaultId     1
+      commitment  17413168816325453480725791702025295934077321782361640182042689561025859602131
+      ciphertextI, ciphertextII: two encrypted byte strings, not readable
+      topic 0     0x3703497aa5a04538e087fdf04a8711f50aa786fc6bc4bf911fc5ef5459ac34b2
+      topic 1     0x0000000000000000000000000000000000000000000000000000000000000001
+      topic 2     0x267f8118c3c532fe5b2da701577d6acf2f0f7a48af68784316be301e6178c6d3  (equals the commitment above)
+
+Checks I made on these two events:
+  - The commitment of event 10 is the same number as the commitment in the offer's Commitment event 8, and the commitment of event 11 is the same as in event 9 (both are in the text above).
+  - Topic 0 is the same value as the EncryptedNote topic 0 in the settlement's Logs tab text (section 5).
+  - Each topic 2 equals its commitment, converted to hex.
+  - The decoded fields hold a vault number, a commitment and two encrypted byte strings. No address, username, swap amount or balance is among the fields I could read. I did not search the hex of the encrypted strings.
+
+Events 12 and 13 of the offer, also written by hand from screenshots of the explorer page:
+  12  Transfer(from 0xa5f0c684eb49866a9f62f901cd85f98a19da0ac8, to 0x71AF09966CBED4434ccA97c40Fa38B8083548B95, value 16560000000000000000)
+  13  FeeSettled(token 0x07e17E17e17E17e17e17e17E17E17E17E17e17EA,
+              amount 126960000000000000000, relayerPart 110400000000000000000, treasuryPart 16560000000000000000)
+      (the action field, a bytes32 hash, is left out because it was not copied as text)
